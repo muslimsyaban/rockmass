@@ -7,6 +7,7 @@ import { roseSvg, stereoSvg, stationChartSvg } from './charts.js';
 import { compressImage, renderAnnotated, mountEditor, setColor } from './photo.js';
 import * as store from './store.js';
 import * as RT from './rating.js';
+import { olahView } from './olah.js';
 import { analyzeStation } from './analysis.js';
 import { buildConclusion, ITALIC_TERMS, saveSummaryEdit } from './conclusion.js';
 import { hbDefaults } from './hoekbrown.js';
@@ -88,7 +89,7 @@ function orient(obj, kind, label, dipDir, dip) {
 
 // ---------- screens ----------
 function home() {
-  setBar('Rock Mass');
+  setBar('Input data', '#/', '‹ Menu');
   const d = new Date(session.createdAt);
   const items = session.stations.map((s) => {
     const info = [s.pit && `Pit ${s.pit}`, s.blok && `Blok ${s.blok}`, lab(T.LITHO, s.litho)].filter(Boolean).join(', ');
@@ -117,7 +118,7 @@ function gsiGrid(s) {
 }
 
 function stationView(s) {
-  setBar(s.id, '#/', '‹ Sesi');
+  setBar(s.id, '#/input', '‹ Input');
   const lit = T.LITHO_UCS.find((l) => l.litho === s.litho);
   const ucsUsed = s.ucs.value == null ? 'UCS belum ada nilai' :
     `UCS dipakai ${s.ucs.value} MPa (${s.ucs.source}${s.ucs.source === 'literatur' && lit ? `, asumsi dari ${esc(lit.source)}` : ''})`;
@@ -154,7 +155,7 @@ function stationView(s) {
   ${group('Kekar', `<div class="tbl"><table><tr><th>No</th><th>${fmt() === 'strike' ? 'Strike/dip' : 'Dip dir/dip'}</th><th>Spasi</th><th>Persistensi</th><th>Bukaan</th><th>Infilling</th><th>Set</th><th></th></tr>
     ${rows || '<tr><td colspan="8" class="empty">Belum ada kekar</td></tr>'}</table></div><button class="rowbtn" data-act="newJoint">Tambah kekar</button>`)}
   ${structureGroup(s)}
-  <div class="btns"><a class="btn primary" href="${stHref(s)}/hasil">Lihat hasil analisis</a></div>
+  <div class="btns"><a class="btn primary" href="#/olah/${encodeURIComponent(s.id)}/set">Buka di Olah data</a></div>
   ${group('Foto singkapan', `<div class="thumbs">${thumbs}</div>
     <label class="rowbtn">Ambil foto<input type="file" accept="image/*" capture="environment" data-act-change="photo" hidden></label>
     <label class="rowbtn">Pilih dari galeri<input type="file" accept="image/*" data-act-change="photo" hidden></label>`, '<p class="foot" id="photo-msg"></p>')}
@@ -214,7 +215,7 @@ async function fillStorage() {
 }
 
 function settingsView() {
-  setBar('Pengaturan', '#/', '‹ Sesi');
+  setBar('Pengaturan', lastHome, '‹ Kembali');
   return `${group('Orientasi', cell('Format', `<select data-act-change="orientFormat">
       <option value="dipdir" ${fmt() === 'dipdir' ? 'selected' : ''}>Dip direction/dip</option>
       <option value="strike" ${fmt() === 'strike' ? 'selected' : ''}>Strike/dip (right-hand rule)</option></select>`),
@@ -245,51 +246,38 @@ function infoHtml(key) {
   return `${t.rows.map((r) => `<div>${esc(r.label ?? r.id)}${r.rating != null ? `<span>${r.rating}</span>` : ''}</div>`).join('')}<small>${esc(t.source)}</small>`;
 }
 
-function hasilView(s) {
-  setBar(`Hasil ${s.id}`, stHref(s), `‹ ${s.id}`);
-  const r = analyzeStation(s);
-  if (r.missing.includes('Kelompokkan set dulu')) {
-    return group('', '<div class="empty">Kelompokkan set dulu. Buka stasiun, tekan Kelompokkan set otomatis, lalu Terapkan.</div>');
-  }
-  const a = s.analysis || {};
-  const d = hbDefaults(s, {});
-  const card = (key, title, val, sub) => `<div class="cardv" data-card="${key}"><span>${title}</span><b class="card-val">${val}</b><small>${esc(sub)}</small></div>`;
-  const cards = `<div class="cards">
-    ${card('rmr', 'RMR dasar', r.rmr.ok ? r.rmr.value : '-', r.rmr.ok ? `Kelas ${r.rmr.cls.label}, ${r.rmr.cls.desc.toLowerCase()}` : 'data kurang')}
-    ${card('smr', 'SMR terendah', r.smr.min ? fx(r.smr.min.value, 1) : '-', r.smr.min ? `Kelas ${r.smr.min.cls.label}, ${r.smr.min.name} (${r.smr.min.mode})` : 'data kurang')}
-    ${card('q', 'Q', r.q.ok ? fx(r.q.value, 2) : '-', r.q.ok ? r.q.cls.label : 'data kurang')}
-    ${card('gsi', 'GSI', s.gsi ?? '-', r.hb ? `mb ${r.hb.mb.toFixed(2)}, s ${r.hb.s.toExponential(1)}, a ${r.hb.a.toFixed(3)}` : 'Hoek-Brown: data kurang')}
-  </div>`;
-  const an = (f, label, min, max, def, u = '') => cell(label, `<input type="number" inputmode="decimal" step="any" data-obj="an" data-field="${f}" data-min="${min}" data-max="${max}" placeholder="${def ?? 'isi'} (default)" value="${a[f] ?? ''}">${u ? unit(u) : ''}`);
-  const params = group('Parameter analisis', an('phi', 'Sudut gesek bidang', 0, 60, 30, '°') + an('lateral', 'Batas lateral', 0, 90, 20, '°')
-    + an('srf', 'SRF (Q)', 0.1, 100, 2.5) + an('mi', 'mi Hoek-Brown', 1, 40, d.mi) + an('D', 'Faktor D', 0, 1, d.D),
-    '<p class="foot">Kosongkan untuk memakai default. Nilai default ditandai sebagai asumsi di kesimpulan.</p>');
-  const kin = r.kin.filter((k) => k.potential), no = r.kin.filter((k) => !k.potential);
-  const kname = (k) => (k.kind === 'bidang' ? 'Longsoran bidang' : k.kind.charAt(0).toUpperCase() + k.kind.slice(1));
-  const krow = (k) => `<div class="cell kin"><span class="lbl">${kname(k)}, ${esc(k.sets.join(' x '))}</span><small>${esc(k.reason)}</small></div>`;
-  const kinG = `<section class="grp" data-group="kinematik"><h2>Kinematik</h2><div class="card"><div class="pot">${kin.map(krow).join('') || '<div class="empty">Tidak ada mekanisme yang memenuhi kriteria</div>'}</div>
-    <div class="charts one">${stereoSvg(s)}</div>
-    ${no.length ? `<details><summary class="rowbtn">Tidak berpotensi (${no.length})</summary>${no.map(krow).join('')}</details>` : ''}</div></section>`;
-  const tbl = (head, rows) => `<div class="tbl"><table><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((rw) => `<tr>${rw.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+// Calculation breakdown tables (used by Olah data).
+function rincianHtml(r) {
+  const tbl = (head, rows) => `<div class="tbl"><table class="o-table"><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((rw) => `<tr>${rw.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
   const src = (x) => `<small class="src">${esc(x)}</small>`;
-  const det = (title, body) => `<details><summary class="rowbtn">${title}</summary>${body}</details>`;
-  const rincian = group('Rincian perhitungan',
-    (r.rmr.ok ? det(`RMR dasar = ${r.rmr.value}`, tbl(['Parameter', 'Masukan', 'Rating', 'Sumber'],
-      r.rmr.rows.map((x) => [esc(x.param), `${esc(String(x.input))}${x.assumed ? ' <b class="asm">asumsi</b>' : ''}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}`, x.rating, src(x.source)]))) : '')
+  const asm = (x) => (x ? ' <b class="asm">asumsi</b>' : '');
+  const det = (title, body) => `<details><summary>${title}</summary>${body}</details>`;
+  return (r.rmr.ok ? det(`RMR dasar = ${r.rmr.value}`, tbl(['Parameter', 'Masukan', 'Rating', 'Sumber'],
+      r.rmr.rows.map((x) => [esc(x.param), `${esc(String(x.input))}${asm(x.assumed)}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}`, x.rating, src(x.source)]))) : '')
     + (r.smr.items.length ? det('SMR per set dan baji', tbl(['Set', 'Mode', 'A', 'F1', 'F2', 'F3', 'F4', 'SMR', 'Kelas'],
       r.smr.items.map((x) => [esc(x.name), x.mode, fx(x.A, 1), x.F1, x.F2, x.F3, x.F4, fx(x.value, 1), x.cls.label])) + src(RT.SMR_F1.source)) : '')
     + (r.q.ok ? det(`Q = ${fx(r.q.value, 3)}`, tbl(['Parameter', 'Masukan', 'Nilai', 'Sumber'],
-      r.q.rows.map((x) => [x.param, `${esc(String(x.input))}${x.assumed ? ' <b class="asm">asumsi</b>' : ''}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}`, fx(x.rating, 3), src(x.source)]))) : '')
-    + (r.hb ? det('Hoek-Brown', tbl(['GSI', 'mi', 'D', 'σci', 'mb', 's', 'a'], [[r.hb.gsi, `${r.hb.mi}${r.hb.miAssumed ? ' <b class="asm">asumsi</b>' : ''}`, `${r.hb.D}${r.hb.DAssumed ? ' <b class="asm">asumsi</b>' : ''}`, `${r.hb.sigci ?? '-'}${r.hb.sigciAssumed ? ' <b class="asm">asumsi</b>' : ''}`, r.hb.mb.toFixed(4), r.hb.s.toExponential(4), r.hb.a.toFixed(4)]]) + src(RT.HB_D.source)) : '')
-    + '<a class="rowbtn" href="#/metode">Metode dan referensi</a>');
-  const c = conclusionFor(s, r);
-  const stale = s.summary?.edited && s.summary.hash !== r.inputHash;
-  const kes = `<section class="grp" data-group="kesimpulan"><h2>Kesimpulan</h2>
-    ${stale ? '<div class="notice">Hitungan berubah. Perbarui teks? <button class="copy" data-act="regen">Perbarui dari hitungan</button></div>' : ''}
-    <div class="card conc">${SECTIONS.map(([k, L, name]) => `<h3>${L}. ${name}</h3>${(c[k] || []).map((t, i) => `<p><b>${L}.${i + 1}</b> ${ital(t)}</p>`).join('') || '<p class="empty">-</p>'}`).join('')}
-    <details><summary class="rowbtn">Ubah teks kesimpulan</summary>${SECTIONS.map(([k, , name]) => `<label class="cell block"><span class="lbl">${name} (satu poin per baris)</span><textarea data-act-change="summary" data-sec="${k}">${esc((c[k] || []).join('\n'))}</textarea></label>`).join('')}
-    <button class="rowbtn" data-act="regen">Buat ulang dari hitungan</button></details></div></section>`;
-  return `${cards}${r.missing.length ? `<div class="notice">Data kurang: ${esc(r.missing.join(', '))}</div>` : ''}${params}${kinG}${rincian}${kes}`;
+      r.q.rows.map((x) => [x.param, `${esc(String(x.input))}${asm(x.assumed)}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}`, fx(x.rating, 3), src(x.source)]))) : '')
+    + (r.hb ? det('Hoek-Brown', tbl(['GSI', 'mi', 'D', 'σci', 'mb', 's', 'a'], [[r.hb.gsi, `${r.hb.mi}${asm(r.hb.miAssumed)}`, `${r.hb.D}${asm(r.hb.DAssumed)}`,
+      `${r.hb.sigci ?? '-'}${asm(r.hb.sigciAssumed)}`, r.hb.mb.toFixed(4), r.hb.s.toExponential(4), r.hb.a.toFixed(4)]]) + src(RT.HB_D.source)) : '')
+    + '<p class="foot"><a href="#/metode">Metode dan referensi lengkap</a></p>';
+}
+
+// Helpers handed to the Olah data module.
+const olahHelpers = () => ({ session, proposal, esc, fx, ital, orientText, setBar, conclusionFor, rincian: rincianHtml });
+
+function launcherView() {
+  setBar('Rock Mass');
+  const n = session.stations.length;
+  return `<div class="launch">
+    <div class="l-head"><h1>Rock Mass</h1><p>${n ? `Sesi berjalan: ${n} stasiun` : 'Belum ada data di perangkat ini'}${notice ? `. ${esc(notice)}` : ''}</p></div>
+    <div class="l-tiles">
+      <a class="l-tile" href="#/input"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38 L24 10 L38 38 Z M17 30 H31" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>
+        <b>Input data</b><span>Catat stasiun, kekar, dan foto singkapan di lapangan. Bisa offline.</span></a>
+      <a class="l-tile" href="#/olah"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 9 V39 M9 24 H39" stroke="currentColor" stroke-width="1.5"/><circle cx="30" cy="18" r="3" fill="currentColor"/><circle cx="17" cy="29" r="3" fill="currentColor"/></svg>
+        <b>Olah data</b><span>Set kekar, RMR, SMR, Q, Hoek-Brown, kinematik, dan kesimpulan. Paling nyaman di laptop.</span></a>
+    </div>
+    <div class="l-links"><a href="#/set">Pengaturan</a><a href="#/metode">Metode dan referensi</a></div></div>`;
 }
 
 function metodeView() {
@@ -339,21 +327,26 @@ async function photoView(s, p) {
 }
 
 // ---------- router ----------
+let lastHome = '#/';
 function route() {
   editor?.destroy(); editor = null;
   view.dataset.hash = location.hash; // input from a view that is already gone must not land on the new one
   const hash = location.hash.replace(/^#/, '') || '/';
+  if (hash === '/' || hash === '/input' || hash === '/olah') lastHome = location.hash || '#/';
+  document.body.classList.toggle('wide', hash.startsWith('/olah'));
   const m = hash.match(/^\/st\/([^/]+)(?:\/(j|foto)\/([^/]+)|\/(hasil))?$/);
   let id = null;
   try { id = m && decodeURIComponent(m[1]); } catch { /* bad link, go home */ }
   const s = id && station(id);
   if (hash === '/set') { view.innerHTML = settingsView(); fillStorage(); }
   else if (hash === '/metode') view.innerHTML = metodeView();
-  else if (s && m[4] === 'hasil') view.innerHTML = hasilView(s);
+  else if (s && m[4] === 'hasil') return location.replace(`#/olah/${encodeURIComponent(s.id)}/analisis`);
+  else if (hash.startsWith('/olah')) view.innerHTML = olahView(hash, olahHelpers());
+  else if (hash === '/input') view.innerHTML = home();
   else if (s && m[2] === 'j' && s.joints.find((j) => j.id === m[3])) view.innerHTML = jointView(s, s.joints.find((j) => j.id === m[3]));
   else if (s && m[2] === 'foto' && s.photos.find((p) => p.id === m[3])) return photoView(s, s.photos.find((p) => p.id === m[3]));
   else if (s) { view.innerHTML = stationView(s); loadThumbs(); }
-  else view.innerHTML = home();
+  else view.innerHTML = launcherView();
   window.scrollTo(0, 0);
 }
 const rerender = () => { const y = window.scrollY; route(); window.scrollTo(0, y); };
@@ -366,7 +359,7 @@ async function loadThumbs() {
   }
 }
 function ctx() {
-  const m = location.hash.match(/^#\/st\/([^/]+)(?:\/(?:j|foto)\/([^/]+))?/);
+  const m = location.hash.match(/^#\/(?:st|olah)\/([^/]+)(?:\/(?:j|foto)\/([^/]+))?/);
   let s = null;
   try { s = m && station(decodeURIComponent(m[1])); } catch { /* ignore */ }
   return { s, j: s && s.joints.find((x) => x.id === m[2]), p: s && s.photos.find((x) => x.id === m[2]) };
@@ -419,7 +412,7 @@ const actions = {
     const keys = s.photos.flatMap((p) => [p.blobKey, p.thumbKey]).filter(Boolean);
     removeStation(session, s.id); touched(); await saveNow();
     for (const k of keys) await store.deletePhoto(k);
-    location.hash = '#/';
+    location.hash = '#/input';
   },
   pan: (el) => { editor?.setMode('pan'); el.classList.add('on'); view.querySelector('.tools select').value = ''; },
   delLine: () => editor?.deleteSelected(),
@@ -428,6 +421,15 @@ const actions = {
     if (!box) return;
     if (box.hidden) box.innerHTML = infoHtml(el.dataset.key);
     box.hidden = !box.hidden;
+  },
+  copyConclusion: async () => {
+    const { s } = ctx();
+    const c = conclusionFor(s, analyzeStation(s));
+    const text = [`${s.id}`, ...[['temuan', 'A', 'Temuan'], ['analisis', 'B', 'Analisis'], ['potensi', 'C', 'Potensi'], ['rekomendasi', 'D', 'Rekomendasi']]
+      .flatMap(([k, L, name]) => [`${L}. ${name}`, ...(c[k] || []).map((t, i) => `${L}.${i + 1} ${t}`)])].join('\n');
+    const msg = $('copy-msg');
+    try { await navigator.clipboard.writeText(text); msg.textContent = 'Teks tersalin. Tempel di PPT atau laporan.'; }
+    catch { msg.textContent = 'Tidak bisa menyalin otomatis. Pilih teks di pratinjau lalu salin manual.'; }
   },
   regen: () => { const { s } = ctx(); s.summary = null; touched(); rerender(); },
   cluster: () => { const { s } = ctx(); proposal = { stationId: s.id, result: clusterSets(s.joints) }; rerender(); },
@@ -507,6 +509,12 @@ const changes = {
   },
   ucsSrc: (el) => { const { s } = ctx(); if (s.ucs.value != null && s.ucs.source !== 'literatur') { s.ucs.source = el.value; touched(); rerender(); } },
   orientFormat: (el) => { session.settings.orientFormat = el.value; touched(); },
+  setJoint: (el) => {
+    const { s } = ctx();
+    const j = s.joints.find((x) => x.id === el.dataset.id);
+    if (!j) return;
+    j.set = el.value; proposal = null; touched(); rerender();
+  },
   summary: (el) => {
     const { s } = ctx();
     const r = analyzeStation(s);
@@ -531,7 +539,7 @@ const changes = {
       s2.settings ??= { orientFormat: 'dipdir' };
       session = s2; session.exported = true; proposal = null;
       notice = `ZIP dibuka, ${session.stations.length} stasiun`;
-      await saveNow(); location.hash = '#/'; rerender();
+      await saveNow(); rerender(); // stay on the current page; a station that no longer exists falls back to the menu
     } catch (err) { msg.textContent = `ZIP gagal dibuka: ${err?.message || err}`; }
   },
   drawJoint: (el) => {

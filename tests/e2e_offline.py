@@ -43,7 +43,8 @@ async def run():
         await pg.reload()
         await pg.wait_for_selector('text=ROCK MASS')
 
-        # settings: strike/dip
+        # menu -> Input data, then settings: strike/dip
+        await pg.click('text=Input data')
         await pg.click('text=Pengaturan')
         await pg.select_option('[data-act-change=orientFormat]', 'strike')
         await pg.click('#back')

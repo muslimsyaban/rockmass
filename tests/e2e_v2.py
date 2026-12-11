@@ -1,6 +1,7 @@
-"""E2E for v2 analysis: practice ZIP -> group sets -> Hasil page -> edit conclusion -> export.
+"""E2E for Olah data (v2 analysis) on a laptop-size screen.
 Run: python3 tests/e2e_v2.py"""
-import asyncio, os, subprocess, sys, tempfile, time, zipfile
+import asyncio, io, os, subprocess, sys, tempfile, time, zipfile
+import openpyxl
 from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,80 +14,95 @@ async def run():
     tmp = tempfile.mkdtemp()
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        ctx = await b.new_context(viewport={'width': 412, 'height': 915}, accept_downloads=True)
+        ctx = await b.new_context(viewport={'width': 1366, 'height': 768}, accept_downloads=True)
         pg = await ctx.new_page()
         errors = []
         pg.on('pageerror', lambda e: errors.append(str(e)))
         pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
         await pg.goto(URL)
-        await pg.wait_for_selector('text=Belum ada stasiun')
-        await pg.set_input_files('label:has-text("Buka ZIP") input', FIX)
-        await pg.wait_for_selector('text=ZIP dibuka, 4 stasiun')
+        await pg.wait_for_selector('.l-tile')
+        assert await pg.locator('.l-tile').count() == 2
+        await pg.click('.l-tile:has-text("Olah data")')
+        await pg.set_input_files('.side label:has-text("Buka ZIP") input', FIX)
+        await pg.wait_for_function("document.querySelectorAll('.side-st').length === 4")
 
-        # ST-02 untouched: no sets yet
-        await pg.click('.list a >> nth=1')
-        await pg.click('text=Lihat hasil analisis')
-        await pg.wait_for_selector('text=Kelompokkan set dulu')
-        await pg.click('#back'); await pg.click('#back')
+        # ST-02 not grouped: step 1 opens, its main action is on screen without scrolling
+        await pg.click('.side-st >> nth=1')
+        await pg.wait_for_selector('.step.on:has-text("Set kekar")')
+        box = await pg.locator('text=Kelompokkan otomatis').bounding_box()
+        assert box['y'] + box['height'] < 768, box
+        await pg.click('.step:has-text("Analisis")')
+        await pg.wait_for_selector('text=Set kekar belum dikelompokkan')
 
-        # ST-01: group, apply, analyse
-        await pg.click('.list a >> nth=0')
-        await pg.click('text=Kelompokkan set otomatis')
+        # ST-01: group and apply, page stays on step 1 with the joint table
+        await pg.click('.side-st >> nth=0')
+        await pg.click('text=Kelompokkan otomatis')
         await pg.click('text=Terapkan set ini')
-        await pg.click('text=Lihat hasil analisis')
+        await pg.wait_for_selector('text=Daftar kekar')
+        assert (await pg.evaluate('location.hash')).endswith('/set')
+        assert await pg.locator('.step.done:has-text("Set kekar")').count() == 1
+        await pg.click('text=Lanjut ke Analisis')
         await pg.wait_for_selector('.card-val')
         rmr = await pg.inner_text('[data-card=rmr]')
         assert '51' in rmr and 'III' in rmr, rmr
         assert 'V' in await pg.inner_text('[data-card=smr]')
         assert 'longsoran bidang' in (await pg.inner_text('[data-group=kinematik]')).lower()
+        assert await pg.locator('[data-zone=bidang]').count() == 1
 
-        # edit the recommendation, then change a joint: text kept, stale banner shown
-        await pg.click('text=Ubah teks kesimpulan')
-        await pg.fill('textarea[data-sec=rekomendasi]', 'Rekomendasi saya sendiri.')
-        await pg.press('textarea[data-sec=rekomendasi]', 'Tab')
-        await pg.click('#back')
-        await pg.click('table tr.go >> nth=0')
-        dip = await pg.input_value('[data-orient=j][data-part=b]')
-        await pg.fill('[data-orient=j][data-part=b]', str(int(dip) + 2))
-        await pg.press('[data-orient=j][data-part=b]', 'Tab')
-        await pg.click('#back')
-        await pg.click('text=Lihat hasil analisis')
-        await pg.wait_for_selector('text=Hitungan berubah')
-        assert 'Rekomendasi saya sendiri.' in await pg.inner_text('[data-group=kesimpulan]')
-
-        # analysis parameter: friction 45 removes planar potential
+        # parameter: friction 45 removes the planar potential, then back to default
         await pg.fill('[data-obj=an][data-field=phi]', '45'); await pg.press('[data-obj=an][data-field=phi]', 'Tab')
         await pg.wait_for_timeout(200)
         assert 'longsoran bidang' not in (await pg.inner_text('[data-group=kinematik] .pot')).lower()
         await pg.fill('[data-obj=an][data-field=phi]', ''); await pg.press('[data-obj=an][data-field=phi]', 'Tab')
 
-        # info on a choice shows class definitions and source
-        await pg.click('#back')
+        # manual set change from the joint table
+        await pg.click('.step:has-text("Set kekar")')
+        await pg.select_option('select[data-act-change=setJoint] >> nth=0', '')
+        await pg.wait_for_timeout(150)
+        assert await pg.input_value('select[data-act-change=setJoint] >> nth=0') == ''
+        await pg.select_option('select[data-act-change=setJoint] >> nth=0', 'J1')
+
+        # conclusion: edit, then change a joint in Input data -> text kept, warning shown
+        await pg.click('.step:has-text("Kesimpulan")')
+        await pg.fill('textarea[data-sec=rekomendasi]', 'Rekomendasi saya sendiri.')
+        await pg.press('textarea[data-sec=rekomendasi]', 'Tab')
+        await pg.click('text=Ubah data lapangan')
         await pg.click('table tr.go >> nth=0')
         await pg.click('[data-act=info][data-key=RMR_SPACING]')
         await pg.wait_for_selector('.infobox:has-text("Bieniawski")')
-        await pg.click('#back'); await pg.click('#back')
+        dip = await pg.input_value('[data-orient=j][data-part=b]')
+        await pg.fill('[data-orient=j][data-part=b]', str(int(dip) + 2))
+        await pg.press('[data-orient=j][data-part=b]', 'Tab')
+        await pg.click('#back')
+        await pg.click('text=Buka di Olah data')
+        await pg.click('.step:has-text("Kesimpulan")')
+        await pg.wait_for_selector('text=Hitungan berubah')
+        assert 'Rekomendasi saya sendiri.' in await pg.inner_text('[data-group=kesimpulan]')
 
-        # methods page
-        await pg.click('text=Pengaturan')
-        await pg.click('text=Metode dan referensi')
+        # overview lists every station; methods page from the menu
+        await pg.click('.side-home')
+        await pg.wait_for_selector('.o-table tr.go')
+        assert await pg.locator('.o-table tr.go').count() == 4
+        await pg.goto(URL + '#/metode')
         txt = await pg.inner_text('main')
         assert 'Bieniawski' in txt and 'Romana' in txt and 'Hoek' in txt
-        await pg.click('#back'); await pg.click('#back')
-
+        await pg.goto(URL + '#/olah')
         async with pg.expect_download() as dl:
-            await pg.click('text=Ekspor ZIP')
+            await pg.click('.side button:has-text("Ekspor ZIP")')
         d = await dl.value
         zp = os.path.join(tmp, d.suggested_filename)
         await d.save_as(zp)
+
+        # phone width: the workspace still works
+        await pg.set_viewport_size({'width': 412, 'height': 915})
+        await pg.click('.side-st >> nth=0')
+        await pg.wait_for_selector('.steps')
         await b.close()
 
     assert not errors, errors
     z = zipfile.ZipFile(zp)
-    assert 'kesimpulan.txt' in z.namelist()
     t = z.read('kesimpulan.txt').decode('utf-8-sig')
     assert 'Rekomendasi saya sendiri.' in t and 'A.1 ' in t, t[:300]
-    import openpyxl, io
     wb = openpyxl.load_workbook(io.BytesIO(z.read('data.xlsx')))
     assert {'RMR', 'SMR', 'Q', 'HoekBrown', 'Kinematik', 'Tabel_Rating', 'Kesimpulan'} <= set(wb.sheetnames), wb.sheetnames
     print('E2E V2 PASS')

@@ -21,13 +21,20 @@ Update aplikasi terambil otomatis saat ada internet dan aktif ketika aplikasi di
 
 Data tersimpan otomatis. Kalau aplikasi tertutup tidak sengaja, sesi kembali saat dibuka lagi.
 
-## Analisis (v2)
+## Dua mode
 
-1. Di stasiun, tekan **Kelompokkan set otomatis**, periksa usulannya, lalu tekan **Terapkan**. Bedding dan sesar otomatis menjadi set tersendiri.
-2. Tekan **Lihat hasil analisis**. Halaman ini menampilkan RMR dasar, SMR terendah, Q, GSI dan Hoek-Brown, analisis kinematik, rincian perhitungan, dan kesimpulan.
-3. **Parameter analisis** (sudut gesek, batas lateral, SRF, mi, D) bisa diubah. Kalau dikosongkan, aplikasi memakai default, dan default itu ditandai asumsi.
-4. Kesimpulan bisa diubah lewat **Ubah teks kesimpulan**. Teks yang sudah diubah tidak pernah ditimpa. Kalau data berubah, muncul pilihan **Perbarui dari hitungan**.
-5. Tombol **i** di setiap pilihan kelas menampilkan definisi kelas dan sumbernya. Rumus lengkap dan daftar pustaka ada di **Pengaturan → Metode dan referensi**.
+Saat dibuka, aplikasi menampilkan dua pilihan:
+
+- **Input data**: alat lapangan. Catat stasiun, kekar, dan foto singkapan. Tampilannya sederhana supaya cepat dipakai di tab.
+- **Olah data**: ruang analisis, paling nyaman di laptop.
+  - Di kiri ada daftar stasiun dan **Ringkasan sesi** (grafik RMR dan SMR semua stasiun, plus tabel).
+  - Setiap stasiun punya tiga langkah yang selalu terlihat di atas:
+    1. **Set kekar**: stereonet dan roset, tombol *Kelompokkan otomatis*, dan set per kekar yang bisa diatur manual di tabel.
+    2. **Analisis**: nilai RMR, SMR, Q, dan GSI; parameter analisis; stereonet kinematik dengan zona longsoran; grafik rating RMR dan SMR per set; rincian perhitungan beserta sumbernya.
+    3. **Kesimpulan**: teks A-D bisa diubah di kiri, pratinjau di kanan, dan tombol *Salin teks* untuk PPT.
+  - **Buka ZIP** dan **Ekspor ZIP** ada di bawah daftar stasiun.
+
+Tombol **i** di setiap pilihan kelas (Input data) menampilkan definisi kelas dan sumbernya. Rumus lengkap ada di **Metode dan referensi**.
 
 ## Isi ZIP
 
