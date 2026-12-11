@@ -8,6 +8,7 @@ import { compressImage, renderAnnotated, mountEditor, setColor } from './photo.j
 import * as store from './store.js';
 import * as RT from './rating.js';
 import { olahView } from './olah.js';
+import { calcView, calcInput, calcAddRow } from './calc.js';
 import { analyzeStation } from './analysis.js';
 import { buildConclusion, ITALIC_TERMS, saveSummaryEdit } from './conclusion.js';
 import { hbDefaults } from './hoekbrown.js';
@@ -271,11 +272,13 @@ function launcherView() {
   const n = session.stations.length;
   return `<div class="launch">
     <div class="l-head"><h1>Rock Mass</h1><p>${n ? `Sesi berjalan: ${n} stasiun` : 'Belum ada data di perangkat ini'}${notice ? `. ${esc(notice)}` : ''}</p></div>
-    <div class="l-tiles">
+    <div class="l-tiles three">
       <a class="l-tile" href="#/input"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38 L24 10 L38 38 Z M17 30 H31" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>
         <b>Input data</b><span>Catat stasiun, kekar, dan foto singkapan di lapangan. Bisa offline.</span></a>
       <a class="l-tile" href="#/olah"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 9 V39 M9 24 H39" stroke="currentColor" stroke-width="1.5"/><circle cx="30" cy="18" r="3" fill="currentColor"/><circle cx="17" cy="29" r="3" fill="currentColor"/></svg>
         <b>Olah data</b><span>Set kekar, RMR, SMR, Q, Hoek-Brown, kinematik, dan kesimpulan. Paling nyaman di laptop.</span></a>
+      <a class="l-tile" href="#/kalkulator"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="11" y="7" width="26" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M17 15 H31 M17 24 H21 M27 24 H31 M17 32 H21 M27 32 H31" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+        <b>Kalkulator</b><span>Triaxial ke σci, mi, c, φ; Hoek-Brown ke Mohr-Coulomb dan Erm; point load, Schmidt hammer, satuan.</span></a>
     </div>
     <div class="l-links"><a href="#/set">Pengaturan</a><a href="#/metode">Metode dan referensi</a></div></div>`;
 }
@@ -333,7 +336,7 @@ function route() {
   view.dataset.hash = location.hash; // input from a view that is already gone must not land on the new one
   const hash = location.hash.replace(/^#/, '') || '/';
   if (hash === '/' || hash === '/input' || hash === '/olah') lastHome = location.hash || '#/';
-  document.body.classList.toggle('wide', hash.startsWith('/olah'));
+  document.body.classList.toggle('wide', hash.startsWith('/olah') || hash.startsWith('/kalkulator'));
   const m = hash.match(/^\/st\/([^/]+)(?:\/(j|foto)\/([^/]+)|\/(hasil))?$/);
   let id = null;
   try { id = m && decodeURIComponent(m[1]); } catch { /* bad link, go home */ }
@@ -342,6 +345,7 @@ function route() {
   else if (hash === '/metode') view.innerHTML = metodeView();
   else if (s && m[4] === 'hasil') return location.replace(`#/olah/${encodeURIComponent(s.id)}/analisis`);
   else if (hash.startsWith('/olah')) view.innerHTML = olahView(hash, olahHelpers());
+  else if (hash.startsWith('/kalkulator')) view.innerHTML = calcView(hash, { setBar, esc });
   else if (hash === '/input') view.innerHTML = home();
   else if (s && m[2] === 'j' && s.joints.find((j) => j.id === m[3])) view.innerHTML = jointView(s, s.joints.find((j) => j.id === m[3]));
   else if (s && m[2] === 'foto' && s.photos.find((p) => p.id === m[3])) return photoView(s, s.photos.find((p) => p.id === m[3]));
@@ -430,6 +434,12 @@ const actions = {
     const msg = $('copy-msg');
     try { await navigator.clipboard.writeText(text); msg.textContent = 'Teks tersalin. Tempel di PPT atau laporan.'; }
     catch { msg.textContent = 'Tidak bisa menyalin otomatis. Pilih teks di pratinjau lalu salin manual.'; }
+  },
+  calcAddRow: () => { calcAddRow(); rerender(); },
+  calcCopy: async () => {
+    const out = $('calc-out'), msg = $('calc-msg');
+    const text = [$('title').textContent, ...[...out.querySelectorAll('.c-res > div')].map((d) => [...d.children].map((c) => c.textContent).join(' ').trim())].join('\n');
+    try { await navigator.clipboard.writeText(text); msg.textContent = 'Hasil tersalin.'; } catch { msg.textContent = 'Tidak bisa menyalin otomatis.'; }
   },
   regen: () => { const { s } = ctx(); s.summary = null; touched(); rerender(); },
   cluster: () => { const { s } = ctx(); proposal = { stationId: s.id, result: clusterSets(s.joints) }; rerender(); },
@@ -618,6 +628,7 @@ view.addEventListener('change', (e) => {
   } else o[f] = el.value;
   touched();
 });
+view.addEventListener('input', (e) => { if (e.target.dataset.calc && !stale()) calcInput(e.target, esc); });
 window.addEventListener('hashchange', route);
 
 // ---------- start ----------

@@ -8,6 +8,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 8797
 URL = f'http://localhost:{PORT}/'
 FIX = os.path.join(ROOT, 'tests/fixtures/Latihan_RockMass_dummy.zip')
+SHOTS = os.environ.get('SHOTS', tempfile.gettempdir())
 
 
 async def run():
@@ -21,7 +22,7 @@ async def run():
         pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
         await pg.goto(URL)
         await pg.wait_for_selector('.l-tile')
-        assert await pg.locator('.l-tile').count() == 2
+        assert await pg.locator('.l-tile').count() == 3
         await pg.click('.l-tile:has-text("Olah data")')
         await pg.set_input_files('.side label:has-text("Buka ZIP") input', FIX)
         await pg.wait_for_function("document.querySelectorAll('.side-st').length === 4")
@@ -48,6 +49,11 @@ async def run():
         assert 'V' in await pg.inner_text('[data-card=smr]')
         assert 'longsoran bidang' in (await pg.inner_text('[data-group=kinematik]')).lower()
         assert await pg.locator('[data-zone=bidang]').count() == 1
+        # classification scales: the station marker sits on the RMR, SMR and Q bars
+        assert await pg.locator('[data-marker="51"]').count() >= 1
+        assert await pg.locator('[data-marker="1.24"]').count() == 1
+        assert await pg.locator('[data-on="1"]').count() <= 1
+        await pg.screenshot(path=os.path.join(SHOTS, 'analisis.png'), full_page=True)
 
         # parameter: friction 45 removes the planar potential, then back to default
         await pg.fill('[data-obj=an][data-field=phi]', '45'); await pg.press('[data-obj=an][data-field=phi]', 'Tab')
@@ -66,6 +72,9 @@ async def run():
         await pg.click('.step:has-text("Kesimpulan")')
         await pg.fill('textarea[data-sec=rekomendasi]', 'Rekomendasi saya sendiri.')
         await pg.press('textarea[data-sec=rekomendasi]', 'Tab')
+        await pg.wait_for_selector('.plain')
+        assert 'Tidak stabil' in await pg.inner_text('.plain')
+        await pg.screenshot(path=os.path.join(SHOTS, 'kesimpulan.png'), full_page=True)
         await pg.click('text=Ubah data lapangan')
         await pg.click('table tr.go >> nth=0')
         await pg.click('[data-act=info][data-key=RMR_SPACING]')
@@ -92,6 +101,24 @@ async def run():
         d = await dl.value
         zp = os.path.join(tmp, d.suggested_filename)
         await d.save_as(zp)
+
+        # calculators: triaxial gives σci, mi, c, φ and a chart; HB to MC gives c′ φ′
+        await pg.goto(URL + '#/kalkulator')
+        assert await pg.locator('.c-tools .l-tile').count() == 6
+        await pg.click('.c-tools .l-tile >> nth=0')
+        for i, (s3, s1) in enumerate([(0, 60), (5, 95), (10, 120), (20, 160)]):
+            await pg.fill(f'[data-key=s3-{i}]', str(s3)); await pg.fill(f'[data-key=s1-{i}]', str(s1))
+        await pg.wait_for_selector('#calc-out [data-env=hb]')
+        assert await pg.locator('#calc-out [data-pt]').count() == 4
+        assert 'mi' in await pg.inner_text('#calc-out')
+        await pg.screenshot(path=os.path.join(SHOTS, 'triaxial.png'), full_page=True)
+        await pg.goto(URL + '#/kalkulator/hbmc')
+        for k, v in {'sigci': 30, 'gsi': 45, 'mi': 7, 'H': 40}.items():
+            await pg.fill(f'[data-key={k}]', str(v))
+        assert 'kPa' in await pg.inner_text('#calc-out')
+        await pg.goto(URL + '#/kalkulator/schmidt'); await pg.fill('[data-key=r]', '35')
+        assert 'batuan keras' in await pg.inner_text('#calc-out')
+        await pg.goto(URL + '#/olah')
 
         # phone width: the workspace still works
         await pg.set_viewport_size({'width': 412, 'height': 915})

@@ -1,7 +1,8 @@
 // "Olah data": the analysis workspace. PC-first layout: station list on the left, three visible steps per station.
 import * as T from './tables.js';
 import { analyzeStation } from './analysis.js';
-import { roseSvg, stereoSvg, rmrBarsSvg, smrBarsSvg, kinStereoSvg, overviewSvg, CLASS_FILL } from './charts.js';
+import { roseSvg, stereoSvg, rmrBarsSvg, smrBarsSvg, kinStereoSvg, overviewSvg, CLASS_FILL, classScaleSvg, gsiChartSvg } from './charts.js';
+import * as RT from './rating.js';
 import { setColor } from './photo.js';
 import { hbDefaults } from './hoekbrown.js';
 import { setKey } from './sets.js';
@@ -96,6 +97,47 @@ function stepSet(H, s, r) {
     <div class="o-next"><a class="btn primary" href="#/olah/${encodeURIComponent(s.id)}/analisis">Lanjut ke Analisis</a></div>`;
 }
 
+// Plain-language reading of each index, for readers who are not geotechnical engineers.
+function scales(H, s, r) {
+  const block = (title, svg, text) => `<div class="sc"><h3>${title}</h3>${svg}<p>${text}</p></div>`;
+  const parts = [];
+  if (r.rmr.ok) parts.push(block('RMR dasar, kualitas massa batuan', classScaleSvg('rmr', r.rmr.value),
+    `Skala 0-100, makin tinggi makin baik. Nilai ${r.rmr.value} berarti massa batuan ${r.rmr.cls.desc.toLowerCase()} (kelas ${r.rmr.cls.label}). RMR belum memperhitungkan arah lereng.`));
+  if (r.smr.min) {
+    const m = r.smr.min;
+    parts.push(block('SMR, kestabilan lereng', classScaleSvg('smr', m.value),
+      `SMR adalah RMR yang dikoreksi dengan arah lereng dan metode penggalian. Nilai terendah ${H.fx(m.value, 1)} ada pada ${H.esc(m.name)} (${m.mode}): ${m.cls.stability.toLowerCase()}. Jenis keruntuhan yang umum di kelas ini: ${m.cls.failure.toLowerCase()}.`));
+  }
+  if (r.q.ok) parts.push(block('Q (Barton), kualitas massa batuan', classScaleSvg('q', r.q.value),
+    `Skala logaritmik, makin tinggi makin baik. Nilai ${H.fx(r.q.value, 2)} termasuk ${r.q.cls.label.toLowerCase()}.`));
+  if (s.gsiStructure && s.gsiSurface) parts.push(block('Posisi pada bagan GSI', gsiChartSvg(s.gsiStructure, s.gsiSurface, s.gsi),
+    'Kotak biru adalah struktur dan kondisi permukaan yang dipilih di lapangan.'));
+  return parts.length ? `<div class="o-card"><h2>Posisi pada skala klasifikasi</h2><div class="sc-grid">${parts.join('')}</div></div>` : '';
+}
+
+const STATUS = { I: 'good', II: 'good', III: 'warning', IV: 'critical', V: 'critical' };
+const STATUS_TXT = { good: 'Stabil', warning: 'Stabil sebagian', critical: 'Tidak stabil' };
+const STATUS_ICON = {
+  good: '<path d="M6 12 L10 16 L18 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+  warning: '<path d="M12 6 V13 M12 17 V17.5" stroke="#191919" stroke-width="3" stroke-linecap="round"/>',
+  critical: '<path d="M8 8 L16 16 M16 8 L8 16" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+};
+
+function plainSummary(H, s, r) {
+  if (!r.smr.min) return '';
+  const st = STATUS[r.smr.min.cls.label];
+  const pot = r.kin.filter((k) => k.potential);
+  const support = RT.ROMANA_SUPPORT.rows.filter((b) => { const v = Math.min(100, Math.max(10, r.smr.min.value)); return v >= b.smin && v <= b.smax; });
+  return `<div class="o-card plain"><div class="plain-head"><svg class="st-ico ${st}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/>${STATUS_ICON[st]}</svg>
+      <div><span>Ringkasan sederhana</span><b>Lereng ${H.esc(s.id)}: ${STATUS_TXT[st]}</b></div></div>
+    <div class="sc-mini">${classScaleSvg('smr', r.smr.min.value)}</div>
+    <ul>
+      <li><b>Kualitas batuan:</b> ${r.rmr.ok ? `RMR ${r.rmr.value}, ${r.rmr.cls.desc.toLowerCase()}.` : 'belum lengkap.'}</li>
+      <li><b>Yang perlu diwaspadai:</b> ${pot.length ? H.esc(pot.map((k) => `${k.kind === 'bidang' ? 'longsoran bidang' : k.kind} pada ${k.sets.join(' dan ')}`).join('; ')) : 'tidak ada mekanisme longsoran yang memenuhi kriteria kinematik.'}</li>
+      <li><b>Tindakan awal (Romana):</b> ${H.esc(support.map((b) => b.label.toLowerCase()).join('; ') || '-')}.</li>
+    </ul></div>`;
+}
+
 function stepAnalisis(H, s, r) {
   if (r.missing.includes('Kelompokkan set dulu')) {
     return `<div class="o-card"><p class="lead">Set kekar belum dikelompokkan, jadi analisis belum bisa dihitung.</p><div class="o-actions"><a class="btn primary" href="#/olah/${encodeURIComponent(s.id)}/set">Ke langkah 1: Set kekar</a></div></div>`;
@@ -123,6 +165,7 @@ function stepAnalisis(H, s, r) {
     ${r.rmr.ok ? `<div class="o-card"><h2>Rating RMR per parameter</h2>${rmrBarsSvg(r.rmr)}</div>` : ''}
     ${r.smr.items.length ? `<div class="o-card"><h2>SMR per set dan baji</h2>${smrBarsSvg(r.smr)}</div>` : ''}</div>`;
   return `${kpis}${r.missing.length ? `<div class="notice">Data kurang: ${H.esc(r.missing.join(', '))}</div>` : ''}
+    ${scales(H, s, r)}
     <div class="o-grid side-narrow">${params}${kin}</div>${charts}
     <div class="o-card"><h2>Rincian perhitungan</h2>${H.rincian(r)}</div>
     <div class="o-next"><a class="btn primary" href="#/olah/${encodeURIComponent(s.id)}/kesimpulan">Lanjut ke Kesimpulan</a></div>`;
@@ -134,7 +177,7 @@ function stepKesimpulan(H, s, r) {
   const stale = s.summary?.edited && s.summary.hash !== r.inputHash;
   const edit = SECTIONS.map(([k, L, name]) => `<label class="o-sec"><span>${L}. ${name}</span><textarea data-act-change="summary" data-sec="${k}" rows="${Math.max(3, (c[k] || []).length * 2 + 1)}">${H.esc((c[k] || []).join('\n'))}</textarea></label>`).join('');
   const prev = SECTIONS.map(([k, L, name]) => `<h3>${L}. ${name}</h3>${(c[k] || []).map((t, i) => `<p><b>${L}.${i + 1}</b> ${H.ital(t)}</p>`).join('') || '<p class="foot">-</p>'}`).join('');
-  return `${stale ? '<div class="notice">Hitungan berubah setelah teks diubah. <button class="btn small" data-act="regen">Perbarui dari hitungan</button></div>' : ''}
+  return `${plainSummary(H, s, r)}${stale ? '<div class="notice">Hitungan berubah setelah teks diubah. <button class="btn small" data-act="regen">Perbarui dari hitungan</button></div>' : ''}
     <div class="o-grid" data-group="kesimpulan">
       <div class="o-card"><h2>Ubah teks</h2><p class="foot">Satu poin per baris. Teks yang sudah diubah tidak ditimpa otomatis.</p>${edit}
         <div class="o-actions"><button class="btn" data-act="regen">Buat ulang dari hitungan</button></div></div>

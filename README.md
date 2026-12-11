@@ -21,12 +21,13 @@ Update aplikasi terambil otomatis saat ada internet dan aktif ketika aplikasi di
 
 Data tersimpan otomatis. Kalau aplikasi tertutup tidak sengaja, sesi kembali saat dibuka lagi.
 
-## Dua mode
+## Tiga menu
 
-Saat dibuka, aplikasi menampilkan dua pilihan:
+Saat dibuka, aplikasi menampilkan tiga pilihan:
 
 - **Input data**: alat lapangan. Catat stasiun, kekar, dan foto singkapan. Tampilannya sederhana supaya cepat dipakai di tab.
-- **Olah data**: ruang analisis, paling nyaman di laptop.
+- **Kalkulator**: konversi hasil uji. Triaxial ke σci, mi, c, φ (dengan grafik); Hoek-Brown ke Mohr-Coulomb setara untuk lereng, σcm, dan Erm; c, φ ke UCS; point load ke UCS; Schmidt hammer ke UCS; satuan dan berat isi. Setiap alat menampilkan rumus dan sumbernya.
+- **Olah data**: ruang analisis, paling nyaman di laptop. Langkah Analisis menampilkan posisi stasiun pada skala RMR, SMR, Q, dan bagan GSI. Langkah Kesimpulan diawali ringkasan sederhana (stabil, stabil sebagian, tidak stabil) untuk pembaca non-geoteknik.
   - Di kiri ada daftar stasiun dan **Ringkasan sesi** (grafik RMR dan SMR semua stasiun, plus tabel).
   - Setiap stasiun punya tiga langkah yang selalu terlihat di atas:
     1. **Set kekar**: stereonet dan roset, tombol *Kelompokkan otomatis*, dan set per kekar yang bisa diatur manual di tabel.

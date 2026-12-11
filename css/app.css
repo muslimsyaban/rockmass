@@ -242,3 +242,32 @@ body.wide main { max-width: 1440px; padding: 0; }
   .step { flex: 0 0 auto; }
 }
 .o-card > svg { max-width: 860px; }
+.l-tiles.three { grid-template-columns: repeat(3, 1fr); }
+.launch.wide-calc { max-width: 1100px; }
+.c-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.c-tools .l-tile { min-height: 150px; }
+.c-page { max-width: 1200px; margin: 0 auto; padding: 8px 24px 40px; }
+.c-grid { display: grid; grid-template-columns: minmax(320px, 440px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.c-row { display: grid; grid-template-columns: 28px 1fr 1fr; gap: 10px; align-items: center; }
+.c-row .o-param input { width: 100%; }
+.o-param em, .c-res em { font-style: normal; color: var(--sub); font-size: 14px; min-width: 42px; }
+.o-param small.hint { display: block; color: var(--sub); font-size: 12px; }
+.c-res { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.c-res > div { background: var(--bg); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; align-items: baseline; }
+.c-res span { grid-column: 1 / -1; font-size: 13px; color: var(--sub); }
+.c-res b { font-size: 22px; letter-spacing: -.01em; }
+.c-chart { margin-top: 14px; }
+.sc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px; }
+.sc h3 { font-size: 15px; margin: 0 0 6px; }
+.sc p { margin: 6px 0 0; font-size: 14px; color: var(--sub); line-height: 1.45; }
+.plain-head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+.plain-head span { display: block; font-size: 13px; color: var(--sub); }
+.plain-head b { font-size: 22px; }
+.o-card .plain-head svg.st-ico { width: 44px; height: 44px; flex: none; }
+.st-ico.good circle { fill: #0aac23; }
+.st-ico.warning circle { fill: #fbb315; }
+.st-ico.critical circle { fill: #dc3c3d; }
+.plain ul { margin: 10px 0 0; padding-left: 18px; line-height: 1.55; }
+@media (max-width: 1000px) { .c-grid, .sc-grid, .c-tools, .l-tiles.three { grid-template-columns: 1fr; } }
+.launch.wide-calc { padding: 8px 24px 40px; margin: 0 auto; }
+.plain .sc-mini { max-width: 760px; }

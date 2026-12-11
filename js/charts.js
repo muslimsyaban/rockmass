@@ -166,3 +166,78 @@ export function overviewSvg(items) {
     <rect x="${L + 110}" y="6" width="12" height="12" rx="3" fill="#f47230"/><text x="${L + 128}" y="16" font-size="12" fill="${TXT}">SMR terendah</text>
     ${grid}${rows}</svg>`;
 }
+
+// ---------- classification scales: "where does this station fall" ----------
+const Q_FILL = ['#cce3fd', '#b6d5f8', '#9dc8f7', '#84b9f3', '#6aabf1', '#519ced', '#338ced', '#2370cd', '#0f4a96'];
+const SCALES = {
+  rmr: { lo: 0, hi: 100, bands: [[0, 20, 'V', 'Sangat buruk'], [20, 40, 'IV', 'Buruk'], [40, 60, 'III', 'Sedang'], [60, 80, 'II', 'Baik'], [80, 100, 'I', 'Sangat baik']] },
+  smr: { lo: 0, hi: 100, bands: [[0, 20, 'V', 'Tidak stabil sepenuhnya'], [20, 40, 'IV', 'Tidak stabil'], [40, 60, 'III', 'Stabil sebagian'], [60, 80, 'II', 'Stabil'], [80, 100, 'I', 'Stabil sepenuhnya']] },
+  q: { log: true, lo: 0.001, hi: 1000, bands: [[0.001, 0.01, '<0.01', 'Luar biasa buruk'], [0.01, 0.1, '0.01', 'Ekstrem buruk'], [0.1, 1, '0.1', 'Sangat buruk'],
+    [1, 4, '1', 'Buruk'], [4, 10, '4', 'Sedang'], [10, 40, '10', 'Baik'], [40, 100, '40', 'Sangat baik'], [100, 400, '100', 'Ekstrem baik'], [400, 1000, '400', 'Luar biasa baik']] },
+};
+
+export function classScaleSvg(kind, value) {
+  const S = SCALES[kind], W = 600, L = 18, BW = 564, y0 = 44, bh = 26;
+  const pos = (v) => {
+    const c = Math.min(S.hi, Math.max(S.lo, v));
+    const t = S.log ? (Math.log10(c) - Math.log10(S.lo)) / (Math.log10(S.hi) - Math.log10(S.lo)) : (c - S.lo) / (S.hi - S.lo);
+    return L + t * BW;
+  };
+  const fill = (i) => (kind === 'q' ? Q_FILL[i] : CLASS_FILL[S.bands[i][2]]);
+  const inBand = S.bands.findIndex(([a, b], i) => (value >= a || i === 0) && (value < b || i === S.bands.length - 1));
+  const bands = S.bands.map(([a, b, label, desc], i) => {
+    const x1 = pos(a), x2 = pos(b), dark = i >= (kind === 'q' ? 6 : 2);
+    return `<g data-band="${label}"><title>${label}: ${desc}</title><rect x="${f(x1 + 1)}" y="${y0}" width="${f(x2 - x1 - 2)}" height="${bh}" rx="4" fill="${fill(i)}"${i === inBand ? '' : ' fill-opacity=".55"'}/>
+      <text x="${f((x1 + x2) / 2)}" y="${y0 + 17}" text-anchor="middle" font-size="${kind === 'q' ? 11 : 13}" font-weight="600" fill="${dark ? '#fff' : TXT}">${label}</text></g>`;
+  }).join('');
+  const ticks = kind === 'q' ? [0.001, 0.01, 0.1, 1, 10, 100, 1000] : [0, 20, 40, 60, 80, 100];
+  const axis = ticks.map((t) => `<text x="${f(pos(t))}" y="${y0 + bh + 16}" text-anchor="middle" font-size="11" fill="${SUB}">${t}</text>`).join('');
+  const x = pos(value), shown = kind === 'q' ? String(Math.round(value * 100) / 100) : fx1(value);
+  const [, , label, desc] = S.bands[inBand];
+  const marker = `<g data-marker="${shown}"><line x1="${f(x)}" x2="${f(x)}" y1="${y0 - 8}" y2="${y0 + bh + 4}" stroke="${TXT}" stroke-width="2.5"/>
+    <path d="M${f(x - 7)},${y0 - 18} L${f(x + 7)},${y0 - 18} L${f(x)},${y0 - 8} Z" fill="${TXT}"/>
+    <text x="${f(Math.min(Math.max(x, 70), W - 70))}" y="${y0 - 24}" text-anchor="middle" font-size="13" font-weight="700" fill="${TXT}">Stasiun ini: ${shown}</text></g>`;
+  const cap = kind === 'q' ? `Masuk kelas "${desc}" (skala logaritmik)` : `Masuk kelas ${label}, ${desc.toLowerCase()}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} 112" ${FONT} role="img" aria-label="${kind.toUpperCase()} ${shown}: ${cap}">
+    ${bands}${axis}${marker}<text x="${L}" y="106" font-size="13" fill="${TXT}">${cap}</text></svg>`;
+}
+
+const GSI_ROWS = [['intact', 'Utuh / masif'], ['blocky', 'Blocky'], ['vblocky', 'Very blocky'], ['disturbed', 'Blocky / seamy'], ['disintegrated', 'Disintegrated'], ['laminated', 'Laminated / sheared']];
+const GSI_COLS = [['vgood', 'Sangat baik'], ['good', 'Baik'], ['fair', 'Sedang'], ['poor', 'Buruk'], ['vpoor', 'Sangat buruk']];
+export function gsiChartSvg(structure, surface, gsi) {
+  const L = 130, top = 46, cw = 84, ch = 34, W = L + cw * 5 + 10, H = top + ch * 6 + 46;
+  const head = GSI_COLS.map(([, t], c) => `<text x="${L + c * cw + cw / 2}" y="${top - 8}" text-anchor="middle" font-size="12" fill="${SUB}">${t}</text>`).join('');
+  const cells = GSI_ROWS.map(([rid, rt], r) => `<text x="${L - 8}" y="${top + r * ch + 21}" text-anchor="end" font-size="12" fill="${TXT}">${rt}</text>`
+    + GSI_COLS.map(([cid], c) => {
+      const on = rid === structure && cid === surface;
+      return `<rect data-cell="${rid}-${cid}" data-on="${on ? 1 : 0}" x="${L + c * cw + 1}" y="${top + r * ch + 1}" width="${cw - 2}" height="${ch - 2}" rx="4" fill="${on ? '#257de0' : '#eef0f4'}"/>
+        ${on ? `<text x="${L + c * cw + cw / 2}" y="${top + r * ch + 22}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">GSI ${gsi ?? '?'}</text>` : ''}`;
+    }).join('')).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${FONT} role="img" aria-label="Posisi pada bagan GSI">
+    <text x="${L}" y="16" font-size="12" fill="${SUB}">Kondisi permukaan bidang, makin ke kanan makin buruk</text>${head}${cells}
+    <text x="10" y="${H - 14}" font-size="12" fill="${SUB}">Struktur massa batuan, makin ke bawah makin terganggu.</text></svg>`;
+}
+
+export function triaxialSvg(points, hb, mc) {
+  const W = 560, H = 360, L = 56, B = 40, T = 16, PW = W - L - 16, PH = H - T - B;
+  const xmax = Math.max(1, ...points.map((p) => p.s3)) * 1.15;
+  const curve = (s3) => (hb ? s3 + hb.sigci * Math.sqrt(Math.max(0, (hb.mi * s3) / hb.sigci + 1)) : null);
+  const k = mc ? (1 + Math.sin(mc.phi * R)) / (1 - Math.sin(mc.phi * R)) : 0, b = mc ? (2 * mc.c * Math.cos(mc.phi * R)) / (1 - Math.sin(mc.phi * R)) : 0;
+  const ymax = Math.max(...points.map((p) => p.s1), hb ? curve(xmax) : 0, mc ? k * xmax + b : 0) * 1.08;
+  const X = (v) => L + (v / xmax) * PW, Y = (v) => T + PH - (v / ymax) * PH;
+  const nice = (m) => { const st = 10 ** Math.floor(Math.log10(m / 4)); return [1, 2, 5, 10].map((q) => q * st).find((q) => m / q <= 6); };
+  const gx = nice(xmax), gy = nice(ymax);
+  let grid = '';
+  for (let v = 0; v <= xmax; v += gx) grid += `<line x1="${f(X(v))}" x2="${f(X(v))}" y1="${T}" y2="${T + PH}" stroke="${GRID}"/><text x="${f(X(v))}" y="${T + PH + 16}" text-anchor="middle" font-size="11" fill="${SUB}">${+v.toFixed(2)}</text>`;
+  for (let v = 0; v <= ymax; v += gy) grid += `<line x1="${L}" x2="${L + PW}" y1="${f(Y(v))}" y2="${f(Y(v))}" stroke="${GRID}"/><text x="${L - 6}" y="${f(Y(v) + 4)}" text-anchor="end" font-size="11" fill="${SUB}">${+v.toFixed(1)}</text>`;
+  const hbPath = hb ? `<path data-env="hb" d="M${Array.from({ length: 61 }, (_, i) => { const s3 = (xmax * i) / 60; return `${f(X(s3))},${f(Y(curve(s3)))}`; }).join(' L')}" fill="none" stroke="#257de0" stroke-width="2"/>` : '';
+  const mcPath = mc ? `<path data-env="mc" d="M${f(X(0))},${f(Y(b))} L${f(X(xmax))},${f(Y(k * xmax + b))}" fill="none" stroke="#f47230" stroke-width="2" stroke-dasharray="6 4"/>` : '';
+  const pts = points.map((p, i) => `<circle data-pt="${i}" cx="${f(X(p.s3))}" cy="${f(Y(p.s1))}" r="5" fill="${TXT}" stroke="#fff" stroke-width="2"><title>σ3 ${p.s3}, σ1 ${p.s1} MPa</title></circle>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H + 24}" ${FONT} role="img" aria-label="Hasil uji triaxial dan selubung keruntuhan">
+    ${grid}${hbPath}${mcPath}${pts}
+    <text x="${L + PW / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="${SUB}">σ3, tegangan pengekang (MPa)</text>
+    <text x="14" y="${T + PH / 2}" font-size="12" fill="${SUB}" transform="rotate(-90 14 ${T + PH / 2})" text-anchor="middle">σ1 (MPa)</text>
+    <g font-size="12" fill="${TXT}"><line x1="${L}" x2="${L + 22}" y1="${H + 14}" y2="${H + 14}" stroke="#257de0" stroke-width="2"/><text x="${L + 28}" y="${H + 18}">Hoek-Brown batuan utuh</text>
+    <line x1="${L + 200}" x2="${L + 222}" y1="${H + 14}" y2="${H + 14}" stroke="#f47230" stroke-width="2" stroke-dasharray="6 4"/><text x="${L + 228}" y="${H + 18}">Mohr-Coulomb</text>
+    <circle cx="${L + 360}" cy="${H + 14}" r="4.5" fill="${TXT}"/><text x="${L + 370}" y="${H + 18}">titik uji</text></g></svg>`;
+}
