@@ -21,18 +21,28 @@ Update aplikasi terambil otomatis saat ada internet dan aktif ketika aplikasi di
 
 Data tersimpan otomatis. Kalau aplikasi tertutup tidak sengaja, sesi kembali saat dibuka lagi.
 
+## Analisis (v2)
+
+1. Di stasiun, tekan **Kelompokkan set otomatis**, periksa usulannya, lalu tekan **Terapkan**. Bedding dan sesar otomatis menjadi set tersendiri.
+2. Tekan **Lihat hasil analisis**. Halaman ini menampilkan RMR dasar, SMR terendah, Q, GSI dan Hoek-Brown, analisis kinematik, rincian perhitungan, dan kesimpulan.
+3. **Parameter analisis** (sudut gesek, batas lateral, SRF, mi, D) bisa diubah. Kalau dikosongkan, aplikasi memakai default, dan default itu ditandai asumsi.
+4. Kesimpulan bisa diubah lewat **Ubah teks kesimpulan**. Teks yang sudah diubah tidak pernah ditimpa. Kalau data berubah, muncul pilihan **Perbarui dari hitungan**.
+5. Tombol **i** di setiap pilihan kelas menampilkan definisi kelas dan sumbernya. Rumus lengkap dan daftar pustaka ada di **Pengaturan → Metode dan referensi**.
+
 ## Isi ZIP
 
 - `data.xlsx`: sheet Stasiun, Kekar (satu baris per kekar), Foto, Info (format orientasi + sumber tabel)
 - `csv/*.csv`: isi yang sama, UTF-8. Kalau Excel berbahasa Indonesia salah membaca koma, buka `data.xlsx` saja.
 - `foto/<stasiun>_<foto>.jpg` dan `_garis.jpg`
-- `sesi.json`: data lengkap, untuk dimuat ulang di v2
+- `sesi.json`: data lengkap, untuk dibuka ulang di perangkat lain
+- `kesimpulan.txt`: Temuan, Analisis, Potensi, Rekomendasi semua stasiun, siap disalin
+- Di `data.xlsx` ada sheet tambahan `Tabel_Rating`, `RMR`, `SMR`, `Q`, `HoekBrown`, `Kinematik`, dan `Kesimpulan`. Rating di sheet-sheet itu berupa **rumus Excel** yang mengambil bobot dari `Tabel_Rating`. Kalau satu bobot diubah, hasilnya ikut berubah. Kolom `..._aplikasi` berisi nilai dari aplikasi sebagai pembanding.
 
 Orientasi selalu diekspor sebagai `dip_dir`/`dip`. Kolom `orientasi_input` berisi format yang dipilih di Pengaturan.
 
 ## Catatan teknis
 
 - Tanpa build step. Cukup taruh semua file di hosting statis HTTPS (GitHub Pages).
-- Tes logika: `npm test`. Tes ujung-ke-ujung offline: `python3 tests/e2e_offline.py`.
+- Tes logika: `npm test`. Cocokkan rumus Excel dengan aplikasi (butuh LibreOffice): `python3 tests/xlsx_crosscheck.py`. Tes ujung-ke-ujung: `python3 tests/e2e_offline.py` dan `python3 tests/e2e_v2.py`.
 - Kalau ada file yang diubah, naikkan `CACHE` di `sw.js` supaya tablet mengambil versi baru.
 - Tabel pilihan dan nilai UCS literatur ada di `js/tables.js`, lengkap dengan sumbernya.
