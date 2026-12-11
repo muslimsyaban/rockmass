@@ -53,7 +53,7 @@ export async function compressImage(file) {
 }
 
 function drawLines(ctx, w, h, lines, station, selectedId) {
-  const lw = Math.max(3, Math.round(Math.max(w, h) / 450));
+  const lw = Math.max(3, Math.round(Math.max(w, h) / 300));
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.font = `bold ${lw * 6}px system-ui, sans-serif`;
   for (const l of lines) {
