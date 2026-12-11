@@ -49,7 +49,7 @@
   - dip `0` and `90` accepted
   - round-trip: for dipDir in [0,45,90,179,245,359], `parseOrientation('strike', formatOrientation(d,50,'strike').split('/')[0], 50).dipDir === d`
   - `formatOrientation(45,30,'dipdir') === '045/30'`
-- [ ] **Step 2:** `npm test` → FAIL (module missing).
+- [ ] **Step 2:** `npm test` → FAIL (module missing); test script is `node --test "tests/*.test.mjs"`.
 - [ ] **Step 3:** Implement `js/orientation.js`. Accept comma decimals (`"62,5"`).
 - [ ] **Step 4:** `npm test` → all PASS.
 - [ ] **Step 5:** `git add -A && git commit -m "feat: orientation parse/format with RHR strike"`
