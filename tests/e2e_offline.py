@@ -85,7 +85,7 @@ async def run():
         await pg.set_input_files('label:has-text("Pilih dari galeri") input', photo)
         await pg.wait_for_selector('.photo-canvas', timeout=20000)
         await pg.wait_for_timeout(500)
-        await pg.click('.tools button.set >> nth=0')
+        await pg.select_option('.tools select', index=1)
         box = await pg.locator('#stage').bounding_box()
         await pg.mouse.move(box['x'] + box['width'] * 0.3, box['y'] + box['height'] * 0.3)
         await pg.mouse.down()

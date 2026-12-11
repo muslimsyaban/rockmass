@@ -24,12 +24,14 @@ export function addStation(session, { pit = null } = {}) {
   return st;
 }
 
+// Each measurement gets a number; the set is assigned later, after the rose diagram.
 export function addJoint(station, copyFromId) {
   const src = copyFromId && station.joints.find((j) => j.id === copyFromId);
+  const no = `K${Math.max(0, ...station.joints.map((x) => Number(/^K(\d+)$/.exec(x.no)?.[1] || 0))) + 1}`;
   const j = src
-    ? { ...src, id: uid(), dipDir: null, dip: null, note: '' }
+    ? { ...src, id: uid(), no, dipDir: null, dip: null, note: '' }
     : {
-        id: uid(), set: `J${Math.max(0, ...station.joints.map((x) => Number(/^J(\d+)$/.exec(x.set)?.[1] || 0))) + 1}`, planeType: 'kekar',
+        id: uid(), no, set: '', planeType: 'kekar',
         dipDir: null, dip: null, spacing: null, persistence: null, aperture: null, roughness: null, jrc: null,
         infilling: null, infillType: '', weathering: null, water: null, jr: null, ja: null, note: '',
       };

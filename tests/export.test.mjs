@@ -26,6 +26,7 @@ test('one Kekar row per joint with station id and dip dir', () => {
   assert.equal(r.Kekar.length, 4);
   assert.deepEqual(r.Kekar.map((k) => k.stasiun_id), ['ST-01', 'ST-01', 'ST-02', 'ST-02']);
   assert.equal(r.Kekar[0].dip_dir, 245);
+  assert.deepEqual(r.Kekar.map((k) => k.no), ['K1', 'K2', 'K1', 'K2']);
   assert.equal(r.Kekar[0].orientasi_input, '155/62');
   assert.equal(r.Kekar[0].spasi, '0.2-0.6 m');
 });
@@ -75,6 +76,6 @@ test('empty sheets still carry header row', async () => {
   addStation(s, { pit: 'Utara' });
   const zip = await JSZip.loadAsync(await buildZip(s, { get: async () => null, getAnnotated: async () => null }, 'uint8array'));
   const csv = (await zip.file('csv/Kekar.csv').async('string')).replace(/^﻿/, '');
-  assert.match(csv, /^stasiun_id,set,jenis,dip_dir,dip/);
+  assert.match(csv, /^stasiun_id,no,set,jenis,dip_dir,dip/);
   assert.match((await zip.file('csv/Foto.csv').async('string')).replace(/^﻿/, ''), /^stasiun_id,foto_id,file/);
 });

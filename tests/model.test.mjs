@@ -16,10 +16,11 @@ test('station id does not collide after removal', () => {
   removeStation(s, 'ST-01');
   assert.notEqual(addStation(s, {}).id, b.id);
 });
-test('joint set labels auto J1, J2', () => {
+test('joints numbered K1, K2 with set left empty', () => {
   const st = addStation(newSession(), {});
-  assert.equal(addJoint(st).set, 'J1');
-  assert.equal(addJoint(st).set, 'J2');
+  const a = addJoint(st), b = addJoint(st);
+  assert.deepEqual([a.no, b.no], ['K1', 'K2']);
+  assert.equal(a.set, '');
 });
 test('copy joint copies properties but not id or orientation', () => {
   const st = addStation(newSession(), {});
@@ -28,7 +29,7 @@ test('copy joint copies properties but not id or orientation', () => {
   const j2 = addJoint(st, j1.id);
   assert.equal(j2.spacing, 'S3');
   assert.equal(j2.infilling, 'clay');
-  assert.equal(j2.set, 'J1');
+  assert.equal(j2.no, 'K2');
   assert.equal(j2.dipDir, null);
   assert.notEqual(j2.id, j1.id);
 });
@@ -70,12 +71,9 @@ test('strength classes match ISRM', () => {
   const r = Object.fromEntries(T.STRENGTH.map((s) => [s.id, [s.min, s.max]]));
   assert.deepEqual(r, { R0: [0.25, 1], R1: [1, 5], R2: [5, 25], R3: [25, 50], R4: [50, 100], R5: [100, 250], R6: [250, null] });
 });
-test('next set number is highest J + 1, never duplicates', () => {
+test('next joint number is highest K + 1, never duplicates', () => {
   const st = addStation(newSession(), {});
-  const j1 = addJoint(st); addJoint(st);
-  removeJoint(st, j1.id);
-  assert.equal(addJoint(st).set, 'J3');
-  const st2 = addStation(newSession(), {});
-  addJoint(st2).set = 'bedding';
-  assert.equal(addJoint(st2).set, 'J1');
+  const k1 = addJoint(st); addJoint(st);
+  removeJoint(st, k1.id);
+  assert.equal(addJoint(st).no, 'K3');
 });

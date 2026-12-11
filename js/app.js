@@ -113,9 +113,9 @@ function stationView(s) {
     `UCS dipakai ${s.ucs.value} MPa (${s.ucs.source}${s.ucs.source === 'literatur' && lit ? `, asumsi dari ${esc(lit.source)}` : ''})`;
   const strength = T.STRENGTH.map((o) => ({ id: o.id, label: `${o.id}  ${o.max ? `${o.min}-${o.max}` : `>${o.min}`}` }));
   const rows = s.joints.map((j) => `<tr class="go" data-act="go" data-href="#/st/${encodeURIComponent(s.id)}/j/${j.id}">
-    <td><span class="dot" style="background:${setColor(j.set)}"></span>${esc(j.set)}</td><td>${orientText(j.dipDir, j.dip) || '-'}</td>
+    <td><span class="dot" style="background:${setColor(j.set)}"></span>${esc(j.no)}</td><td>${orientText(j.dipDir, j.dip) || '-'}</td>
     <td>${lab(T.SPACING, j.spacing)}</td><td>${lab(T.PERSISTENCE, j.persistence)}</td><td>${lab(T.APERTURE, j.aperture)}</td>
-    <td>${lab(T.INFILLING, j.infilling)}</td><td><button class="copy" data-act="copyJoint" data-id="${j.id}">Salin</button></td></tr>`).join('');
+    <td>${lab(T.INFILLING, j.infilling)}</td><td>${esc(j.set)}</td><td><button class="copy" data-act="copyJoint" data-id="${j.id}">Salin</button></td></tr>`).join('');
   const thumbs = s.photos.map((p) => `<a href="#/st/${encodeURIComponent(s.id)}/foto/${p.id}"><img data-thumb="${p.thumbKey || p.blobKey}" alt="Foto ${p.id}">${p.id}, ${p.lines.length} garis</a>`).join('');
   return `
   ${group('Lokasi', cell('ID stasiun', txt('st', 'id', s.id)) + '<div class="msg" id="id-msg"></div>'
@@ -141,8 +141,8 @@ function stationView(s) {
     + block('Air tanah', choice('st', 'water', T.WATER, s.water)))}
   ${group('GSI', block('Struktur dan kondisi permukaan', gsiGrid(s)) + cell('Nilai GSI', num('st', 'gsi', s.gsi, 0, 100))
     + block('Batuan heterogen (Marinos dan Hoek)', choice('st', 'gsiHetero', T.GSI_HETERO, s.gsiHetero)))}
-  ${group('Kekar', `<div class="tbl"><table><tr><th>Set</th><th>${fmt() === 'strike' ? 'Strike/dip' : 'Dip dir/dip'}</th><th>Spasi</th><th>Persistensi</th><th>Bukaan</th><th>Infilling</th><th></th></tr>
-    ${rows || '<tr><td colspan="7" class="empty">Belum ada kekar</td></tr>'}</table></div><button class="rowbtn" data-act="newJoint">Tambah kekar</button>`)}
+  ${group('Kekar', `<div class="tbl"><table><tr><th>No</th><th>${fmt() === 'strike' ? 'Strike/dip' : 'Dip dir/dip'}</th><th>Spasi</th><th>Persistensi</th><th>Bukaan</th><th>Infilling</th><th>Set</th><th></th></tr>
+    ${rows || '<tr><td colspan="8" class="empty">Belum ada kekar</td></tr>'}</table></div><button class="rowbtn" data-act="newJoint">Tambah kekar</button>`)}
   ${group('Foto singkapan', `<div class="thumbs">${thumbs}</div>
     <label class="rowbtn">Ambil foto<input type="file" accept="image/*" capture="environment" data-act-change="photo" hidden></label>
     <label class="rowbtn">Pilih dari galeri<input type="file" accept="image/*" data-act-change="photo" hidden></label>`, '<p class="foot" id="photo-msg"></p>')}
@@ -151,10 +151,12 @@ function stationView(s) {
 }
 
 function jointView(s, j) {
-  setBar(`Kekar ${j.set}`, `#/st/${encodeURIComponent(s.id)}`, `‹ ${s.id}`);
+  setBar(`Kekar ${j.no}`, `#/st/${encodeURIComponent(s.id)}`, `‹ ${s.id}`);
   return `
-  ${group('Bidang', cell('Set', txt('j', 'set', j.set)) + block('Jenis bidang', choice('j', 'planeType', T.PLANE_TYPE, j.planeType))
-    + orient('j', 'joint', 'Orientasi', j.dipDir, j.dip))}
+  ${group('Bidang', orient('j', 'joint', 'Orientasi', j.dipDir, j.dip)
+    + block('Jenis bidang', choice('j', 'planeType', T.PLANE_TYPE, j.planeType))
+    + cell('Set', txt('j', 'set', j.set, 'opsional')),
+    '<p class="foot">Set boleh dikosongkan, diisi setelah data dikelompokkan dari diagram roset.</p>')}
   ${group('Kondisi', block('Spasi', choice('j', 'spacing', T.SPACING, j.spacing))
     + block('Persistensi', choice('j', 'persistence', T.PERSISTENCE, j.persistence))
     + block('Bukaan', choice('j', 'aperture', T.APERTURE, j.aperture))
@@ -183,13 +185,14 @@ function settingsView() {
 
 async function photoView(s, p) {
   const h = location.hash;
-  const sets = s.joints.map((j) => `<button class="set" data-act="drawJoint" data-id="${j.id}" style="border-left-color:${setColor(j.set)}">${esc(j.set)}</button>`).join('');
+  const sets = s.joints.length ? `<select data-act-change="drawJoint" aria-label="Kekar yang digambar"><option value="">Pilih kekar</option>${
+    s.joints.map((j) => `<option value="${j.id}">${esc(j.no)}  ${orientText(j.dipDir, j.dip)}${j.set ? `  ${esc(j.set)}` : ''}</option>`).join('')}</select>` : '';
   view.innerHTML = `<div class="editor">
     <div class="tools">${sets || '<span>Tambah kekar dulu untuk menggambar</span>'}
       <button data-act="pan">Geser</button><button class="red" data-act="delLine">Hapus garis</button>
       <button class="red" data-act="delPhoto">Hapus foto</button><a class="done" href="#/st/${encodeURIComponent(s.id)}">Selesai</a></div>
     <div class="stage" id="stage"></div>
-    <div class="info" id="info">Pilih set kekar, lalu tarik garis di foto. Zoom dengan dua jari.</div></div>`;
+    <div class="info" id="info">Pilih kekar, lalu tarik garis di foto. Zoom dengan dua jari.</div></div>`;
   const blob = await store.getPhoto(p.blobKey);
   if (location.hash !== h) return;
   if (!blob) { $('info').textContent = 'File foto tidak ditemukan di perangkat.'; return; }
@@ -199,7 +202,7 @@ async function photoView(s, p) {
       const l = p.lines.find((x) => x.id === lineId);
       const j = l && s.joints.find((x) => x.id === l.jointId);
       $('info').textContent = j
-        ? [j.set, orientText(j.dipDir, j.dip), lab(T.SPACING, j.spacing) && `spasi ${lab(T.SPACING, j.spacing)}`,
+        ? [j.no, j.set, orientText(j.dipDir, j.dip), lab(T.SPACING, j.spacing) && `spasi ${lab(T.SPACING, j.spacing)}`,
           lab(T.PERSISTENCE, j.persistence) && `persistensi ${lab(T.PERSISTENCE, j.persistence)}`, lab(T.INFILLING, j.infilling)].filter(Boolean).join(', ')
         : 'Tidak ada garis dipilih';
     },
@@ -281,7 +284,7 @@ const actions = {
   },
   newJoint: () => { const { s } = ctx(); const j = addJoint(s); touched(); location.hash = `${stHref(s)}/j/${j.id}`; },
   copyJoint: (el, e) => { e.stopPropagation(); const { s } = ctx(); const j = addJoint(s, el.dataset.id); touched(); location.hash = `${stHref(s)}/j/${j.id}`; },
-  delJoint: () => { const { s, j } = ctx(); if (!confirm(`Hapus ${j.set}? Garisnya di foto ikut terhapus.`)) return; removeJoint(s, j.id); touched(); location.hash = stHref(s); },
+  delJoint: () => { const { s, j } = ctx(); if (!confirm(`Hapus kekar ${j.no}? Garisnya di foto ikut terhapus.`)) return; removeJoint(s, j.id); touched(); location.hash = stHref(s); },
   delStation: async () => {
     const { s } = ctx(); if (!confirm(`Hapus ${s.id} beserta kekar dan fotonya?`)) return;
     const keys = s.photos.flatMap((p) => [p.blobKey, p.thumbKey]).filter(Boolean);
@@ -289,8 +292,7 @@ const actions = {
     for (const k of keys) await store.deletePhoto(k);
     location.hash = '#/';
   },
-  drawJoint: (el) => { editor?.setJoint(el.dataset.id); editor?.setMode('draw'); view.querySelectorAll('.tools button').forEach((c) => c.classList.toggle('on', c === el)); },
-  pan: (el) => { editor?.setMode('pan'); view.querySelectorAll('.tools button').forEach((c) => c.classList.toggle('on', c === el)); },
+  pan: (el) => { editor?.setMode('pan'); el.classList.add('on'); view.querySelector('.tools select').value = ''; },
   delLine: () => editor?.deleteSelected(),
   delPhoto: async () => {
     const { s, p } = ctx(); if (!confirm('Hapus foto ini?')) return;
@@ -347,6 +349,10 @@ const changes = {
   },
   ucsSrc: (el) => { const { s } = ctx(); if (s.ucs.value != null && s.ucs.source !== 'literatur') { s.ucs.source = el.value; touched(); rerender(); } },
   orientFormat: (el) => { session.settings.orientFormat = el.value; touched(); },
+  drawJoint: (el) => {
+    editor?.setJoint(el.value || null); editor?.setMode(el.value ? 'draw' : 'pan');
+    view.querySelector('.tools [data-act="pan"]').classList.toggle('on', !el.value);
+  },
   photo: async (el) => {
     const { s } = ctx(); const file = el.files?.[0]; if (!file) return;
     const msg = $('photo-msg'); msg.textContent = 'Memproses foto...';

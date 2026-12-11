@@ -105,7 +105,7 @@ td .copy { border: 0; background: var(--accent-soft); color: var(--accent); bord
 .editor .tools button, .editor .tools a { border: 0; border-radius: 18px; min-height: 40px; padding: 0 14px; font: inherit; font-size: 15px;
   background: #2c2c2e; color: #fff; display: inline-flex; align-items: center; }
 .editor .tools button.on { background: #fff; color: #000; }
-.editor .tools .set { border-left: 6px solid; }
+.editor .tools select { border: 0; border-radius: 18px; min-height: 40px; padding: 0 12px; font: inherit; font-size: 15px; background: #2c2c2e; color: #fff; max-width: 60vw; }
 .editor .tools .red { color: #ff6b63; }
 .editor .tools .done { margin-left: auto; background: var(--accent); }
 .editor .stage { flex: 1; position: relative; touch-action: none; }

@@ -40,7 +40,7 @@ export function buildRows(session) {
     });
     for (const j of s.joints) {
       Kekar.push({
-        stasiun_id: s.id, set: j.set, jenis: lab(T.PLANE_TYPE, j.planeType),
+        stasiun_id: s.id, no: j.no, set: j.set, jenis: lab(T.PLANE_TYPE, j.planeType),
         dip_dir: v(j.dipDir), dip: v(j.dip), orientasi_input: orient(j.dipDir, j.dip, fmt),
         spasi: lab(T.SPACING, j.spacing), persistensi: lab(T.PERSISTENCE, j.persistence), bukaan: lab(T.APERTURE, j.aperture),
         kekasaran: lab(T.ROUGHNESS, j.roughness), jrc: v(j.jrc), infilling: lab(T.INFILLING, j.infilling), infilling_jenis: j.infillType,
@@ -52,7 +52,7 @@ export function buildRows(session) {
       Foto.push({
         stasiun_id: s.id, foto_id: p.id, file: photoName(s, p), file_garis: photoName(s, p, '_garis'),
         jumlah_garis: p.lines.length,
-        set_bergaris: [...new Set(p.lines.map((l) => s.joints.find((j) => j.id === l.jointId)?.set).filter(Boolean))].join(', '),
+        kekar_bergaris: [...new Set(p.lines.map((l) => s.joints.find((j) => j.id === l.jointId)?.no).filter(Boolean))].join(', '),
       });
     }
   }

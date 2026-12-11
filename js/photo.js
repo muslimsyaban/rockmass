@@ -53,21 +53,23 @@ export async function compressImage(file, maxEdge = 2560) {
   return toBlob(c);
 }
 
-function drawLines(ctx, w, h, lines, station, selectedId) {
-  const lw = Math.max(3, Math.round(Math.max(w, h) / 300));
+// lwFixed: screen editor passes a width in image px that looks constant on screen.
+function drawLines(ctx, w, h, lines, station, selectedId, lwFixed) {
+  const lw = lwFixed || Math.max(3, Math.round(Math.max(w, h) / 300));
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.font = `bold ${lw * 6}px system-ui, sans-serif`;
   for (const l of lines) {
     const j = station.joints.find((x) => x.id === l.jointId);
-    const set = j?.set || '?';
+    const set = j?.set || '';
+    const label = j?.no || '?';
     const pts = l.points.map((p) => [p.x * w, p.y * h]);
     ctx.beginPath();
     pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.strokeStyle = '#fff'; ctx.lineWidth = lw + 4; ctx.stroke();
     ctx.strokeStyle = setColor(set); ctx.lineWidth = l.id === selectedId ? lw * 2 : lw; ctx.stroke();
     const [ex, ey] = pts[pts.length - 1];
-    ctx.lineWidth = lw; ctx.strokeStyle = '#fff'; ctx.strokeText(set, ex + lw * 2, ey);
-    ctx.fillStyle = setColor(set); ctx.fillText(set, ex + lw * 2, ey);
+    ctx.lineWidth = lw; ctx.strokeStyle = '#fff'; ctx.strokeText(label, ex + lw * 2, ey);
+    ctx.fillStyle = setColor(set); ctx.fillText(label, ex + lw * 2, ey);
   }
 }
 
@@ -106,12 +108,13 @@ export async function mountEditor(container, blob, photo, station, { onChange, o
     ctx.setTransform(st.scale, 0, 0, st.scale, st.ox, st.oy);
     ctx.drawImage(bmp, 0, 0);
     const lines = stroke ? [...photo.lines, { id: '_', jointId: st.jointId, points: stroke }] : photo.lines;
-    drawLines(ctx, bmp.width, bmp.height, lines, station, st.selected);
+    drawLines(ctx, bmp.width, bmp.height, lines, station, st.selected, (2.5 * devicePixelRatio) / st.scale);
   }
   const toImg = (e) => {
     const r = canvas.getBoundingClientRect();
     const cx = (e.clientX - r.left) * devicePixelRatio, cy = (e.clientY - r.top) * devicePixelRatio;
-    return toNorm((cx - st.ox) / st.scale, (cy - st.oy) / st.scale, bmp.width, bmp.height);
+    const p = toNorm((cx - st.ox) / st.scale, (cy - st.oy) / st.scale, bmp.width, bmp.height);
+    return { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)) }; // lines stay on the photo
   };
 
   canvas.addEventListener('pointerdown', (e) => {

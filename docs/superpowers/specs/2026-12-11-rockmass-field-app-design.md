@@ -72,7 +72,7 @@ Pengguna memilih **A**. Risiko hilangnya data browser tidak jadi masalah karena 
 - GSI (tap bagan), catatan bebas
 
 **Tiap kekar/bidang diskontinuitas**
-- Set (J1, J2, … / *bedding* / sesar), jenis bidang
+- Nomor pengukuran otomatis (K1, K2, …); set boleh kosong dan diisi setelah pengelompokan dari diagram roset (keputusan pengguna 2026-12-11); jenis bidang
 - Orientasi (sesuai format di pengaturan, dengan validasi rentang 0–360 / 0–90)
 - Spasi, persistensi, bukaan, kekasaran (deskriptif + JRC opsional), *infilling* (jenis + tebal), pelapukan bidang, air
 - Q: Jr dan Ja (tap, opsional)
