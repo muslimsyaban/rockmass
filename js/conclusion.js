@@ -10,6 +10,8 @@ const lab = (list, id) => list.find((o) => o.id === id)?.label ?? '';
 const o = (d, p) => formatOrientation(Math.round(d) % 360, Math.round(p), 'dipdir');
 const n2 = (x) => (Math.round(x * 100) / 100).toString();
 const low = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+// "W2 Lapuk ringan" -> "lapuk ringan (W2)"
+const coded = (list, id) => { const l = lab(list, id); const m = /^(\S+) (.*)$/.exec(l); return m && m[1] === id ? `${low(m[2])} (${id})` : low(l); };
 
 export function buildConclusion(r, st) {
   const out = { temuan: [], analisis: [], potensi: [], rekomendasi: [] };
@@ -18,9 +20,9 @@ export function buildConclusion(r, st) {
 
   // Temuan
   const ucs = r.rmr.ok ? r.rmr.rows.find((x) => x.param === 'UCS') : null;
-  out.temuan.push(`Litologi ${low(lab(T.LITHO, st.litho) || 'belum diisi')}${st.lithoNote ? ` (${st.lithoNote})` : ''}, ${low(lab(T.WEATHERING, st.weathering) || 'pelapukan belum diisi')}, kelas kekuatan ${st.strength ?? '-'}${ucs ? ` dengan UCS ${n2(ucs.input)} MPa (${ucs.assumed ? 'asumsi, ' : ''}${ucs.note})` : ''}.`);
+  out.temuan.push(`Litologi ${low(lab(T.LITHO, st.litho) || 'belum diisi')}${st.lithoNote ? ` (${st.lithoNote})` : ''}, ${st.weathering ? coded(T.WEATHERING, st.weathering) : 'pelapukan belum diisi'}, kelas kekuatan ${st.strength ?? '-'}${ucs ? ` dengan UCS ${n2(ucs.input)} MPa (${ucs.assumed ? 'asumsi, ' : ''}${ucs.note})` : ''}.`);
   if (st.slopeDipDir != null) out.temuan.push(`Lereng ${low(lab(T.SLOPE_TYPE, st.slopeType) || '')} berorientasi ${o(st.slopeDipDir, st.slopeDip)}${st.slopeHeight ? `, tinggi ${st.slopeHeight} m` : ''}, ${low(lab(T.EXCAVATION, st.excavation) || 'metode penggalian belum diisi')}.`);
-  out.temuan.push(`Teridentifikasi ${r.sets.length} set bidang diskontinuitas: ${r.sets.map((s) => `${s.name} ${s.dipDir != null ? o(s.dipDir, s.dip) : ''} (${s.count} kekar${s.spacing ? `, spasi ${lab(T.SPACING, s.spacing)}` : ''}${s.persistence ? `, persistensi ${lab(T.PERSISTENCE, s.persistence)}` : ''}${s.infilling ? `, isian ${low(lab(T.INFILLING, s.infilling))}` : ''})`).join('; ')}${r.random ? `; ${r.random} kekar tidak masuk set` : ''}.`);
+  out.temuan.push(`Teridentifikasi ${r.sets.length} set bidang diskontinuitas: ${r.sets.map((s) => `${s.name} ${s.dipDir != null ? o(s.dipDir, s.dip) : ''} (${s.count} pengukuran${s.spacing ? `, spasi ${lab(T.SPACING, s.spacing)}` : ''}${s.persistence ? `, persistensi ${lab(T.PERSISTENCE, s.persistence)}` : ''}${s.infilling ? `, isian ${low(lab(T.INFILLING, s.infilling))}` : ''})`).join('; ')}${r.random ? `; ${r.random} kekar tidak masuk set` : ''}.`);
   out.temuan.push(`Kondisi air tanah ${low(lab(T.WATER, st.water) || 'belum diisi')}${st.rqd != null ? `, RQD ${st.rqd}%` : ''}${st.gsi != null ? `, GSI ${st.gsi}` : ''}.`);
   if (st.note) out.temuan.push(`Catatan lapangan: ${st.note}`);
 

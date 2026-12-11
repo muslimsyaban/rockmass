@@ -1,5 +1,5 @@
 // Runs every method for one station and collects what is missing.
-import { setSummaries } from './sets.js';
+import { setSummaries, setKey } from './sets.js';
 import { rmrBasic, criticalForRmr } from './rmr.js';
 import { smrAll } from './smr.js';
 import { qValue } from './q.js';
@@ -19,8 +19,11 @@ function hash(obj) {
 
 export function analyzeStation(station) {
   const params = analysisParams(station);
-  const sums = setSummaries(station);
-  const random = station.joints.filter((j) => !j.set && j.dipDir != null).length;
+  const kekar = station.joints.filter((j) => (j.planeType ?? 'kekar') === 'kekar' && j.dipDir != null);
+  // Measured joints that were never grouped: nothing can be judged yet, even if bedding exists.
+  const grouped = !kekar.length || kekar.some((j) => j.set);
+  const sums = grouped ? setSummaries(station) : [];
+  const random = station.joints.filter((j) => !setKey(j) && j.dipDir != null).length;
   const missing = [];
   if (!sums.length) missing.push('Kelompokkan set dulu');
 

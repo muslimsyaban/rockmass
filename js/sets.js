@@ -21,9 +21,15 @@ function mode(values, worse) {
   return best?.v ?? null;
 }
 
+// Bedding and faults are their own sets even when the user left the set empty.
+export const setKey = (j) => j.set || ({ bedding: 'Bedding', sesar: 'Sesar' }[j.planeType] ?? '');
+
 export function setSummaries(station) {
   const groups = new Map();
-  for (const j of station.joints) if (j.set) (groups.get(j.set) || groups.set(j.set, []).get(j.set)).push(j);
+  for (const j of station.joints) {
+    const key = setKey(j);
+    if (key) (groups.get(key) || groups.set(key, []).get(key)).push(j);
+  }
   return [...groups].map(([name, js]) => {
     const oriented = js.filter((j) => j.dipDir != null && j.dip != null);
     const vs = oriented.map((j) => toPole(j.dipDir, j.dip));

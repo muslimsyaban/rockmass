@@ -62,3 +62,11 @@ test('analysis params: user values override defaults', async () => {
   assert.equal(r.params.phi, 45);
   assert.equal(r.kin.filter((k) => k.kind === 'bidang' && k.potential).length, 0);
 });
+test('weathering text reads naturally and bedding is not counted as random', async () => {
+  const st = (await fresh()).stations[0];
+  const r = analyzeStation(st);
+  assert.ok(r.sets.some((s) => s.name === 'Bedding'));
+  assert.equal(r.random, 2);
+  const t = buildConclusion(r, st).temuan[0];
+  assert.match(t, /lapuk ringan \(W2\)/);
+});

@@ -38,3 +38,8 @@ test('intersection of two planes lies in both planes and plunges down', () => {
 test('near-parallel planes have no intersection', () => {
   assert.equal(intersection({ dipDir: 30, dip: 55 }, { dipDir: 32, dip: 56 }), null);
 });
+test('bedding and fault planes without a set form their own sets', () => {
+  const sums = setSummaries(st([J('', { planeType: 'bedding', dipDir: 250, dip: 8 }), J('', { planeType: 'bedding', dipDir: 252, dip: 9 }), J('', { planeType: 'kekar' })]));
+  assert.deepEqual(sums.map((s) => s.name), ['Bedding']);
+  assert.equal(sums[0].count, 2);
+});
