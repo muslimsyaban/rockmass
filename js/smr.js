@@ -34,9 +34,9 @@ export function smrAll(rmrb, station, sums) {
   const sets = sums.filter((s) => s.dipDir != null && s.dip != null);
   const items = [];
   for (const s of sets) {
-    const p = item(rmrb, s.name, 'bidang', s.dipDir, s.dip, station, f4.rating);
-    const t = item(rmrb, s.name, 'toppling', s.dipDir, s.dip, station, f4.rating);
-    items.push(t.value < p.value ? t : p);
+    // Geometry decides the mode: dipping out of the face -> planar, into the face -> toppling.
+    const mode = angleDiff(s.dipDir, station.slopeDipDir) <= 90 ? 'bidang' : 'toppling';
+    items.push(item(rmrb, s.name, mode, s.dipDir, s.dip, station, f4.rating));
   }
   for (let i = 0; i < sets.length; i++) for (let k = i + 1; k < sets.length; k++) {
     const x = intersection(sets[i], sets[k]);

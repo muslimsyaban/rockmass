@@ -9,6 +9,7 @@ const EXTRA = [
   { key: 'Q_JR', title: 'Q: Jr kekasaran bidang', source: `${BAR}, Tabel Jr`, rows: JR.map((o) => ({ id: o.id, rating: o.value, label: o.label })) },
   { key: 'Q_JA', title: 'Q: Ja alterasi bidang', source: `${BAR}, Tabel Ja`, rows: JA.map((o) => ({ id: o.id, rating: o.value, label: o.label })) },
 ];
+const STALE = 'Catatan: teks kesimpulan diubah sebelum data terakhir berubah; periksa angka terhadap sheet hitungan.';
 const SECTIONS = [['temuan', 'A', 'Temuan'], ['analisis', 'B', 'Analisis'], ['potensi', 'C', 'Potensi'], ['rekomendasi', 'D', 'Rekomendasi']];
 
 function sheet(rows) {
@@ -144,6 +145,7 @@ export function addAnalysisSheets(wb, session, results) {
   const cRows = [['stasiun', 'bagian', 'no', 'teks']];
   for (const st of session.stations) {
     const c = results.get(st.id)?.conclusion;
+    if (results.get(st.id)?.stale) cRows.push([st.id, 'Catatan', '', STALE]);
     for (const [k, letter, name] of SECTIONS) (c?.[k] ?? []).forEach((t, i) => cRows.push([st.id, name, `${letter}.${i + 1}`, t]));
   }
 
@@ -162,6 +164,7 @@ export function conclusionText(session, results) {
     const c = results.get(st.id)?.conclusion;
     if (!c || !Object.values(c).some((v) => v.length)) continue;
     out.push(`${st.id}  Pit ${st.pit ?? '-'}, Blok ${st.blok || '-'}`);
+    if (results.get(st.id)?.stale) out.push(STALE);
     for (const [k, letter, name] of SECTIONS) {
       out.push(`${letter}. ${name}`);
       c[k].forEach((t, i) => out.push(`${letter}.${i + 1} ${t}`));

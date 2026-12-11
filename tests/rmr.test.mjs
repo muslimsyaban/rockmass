@@ -27,7 +27,7 @@ test('UCS from strength class midpoint when no value, flagged assumed', () => {
   assert.equal(u.assumed, true);
 });
 test('literature UCS is flagged assumed', () => {
-  const r = rmrBasic(st({ ucs: { value: 0.9, source: 'literatur' } }), crit);
+  const r = rmrBasic(st({ ucs: { value: 0.9, source: 'literatur' }, strength: null }), crit);
   assert.equal(r.rows[0].assumed, true);
   assert.equal(r.rows[0].rating, 0);
 });

@@ -14,10 +14,13 @@ export function hbDefaults(station, params) {
   const miT = RT.rateId(RT.HB_MI, station.litho)?.rating ?? null;
   const dT = RT.rateId(RT.HB_D, station.excavation)?.rating ?? null;
   let sigci = station.ucs?.value ?? null;
-  if (sigci == null && station.strength) sigci = RT.rateId(RT.STRENGTH_MID, station.strength)?.rating ?? null;
+  let sigciAssumed = station.ucs?.source === 'literatur';
+  if ((sigci == null || sigciAssumed) && station.strength) {
+    sigci = RT.rateId(RT.STRENGTH_MID, station.strength)?.rating ?? sigci; sigciAssumed = true;
+  }
   return {
     mi: params.mi ?? miT, miAssumed: params.mi == null,
     D: params.D ?? dT, DAssumed: params.D == null,
-    sigci, gsi: station.gsi ?? null,
+    sigci, sigciAssumed: sigci != null && sigciAssumed, gsi: station.gsi ?? null,
   };
 }

@@ -47,12 +47,12 @@ export const RMR_CLASS = { key: 'RMR_CLASS', title: 'Kelas RMR', source: `${B89}
   { min: 41, rating: 3, label: 'III', desc: 'Sedang' }, { min: 61, rating: 2, label: 'II', desc: 'Baik' },
   { min: 81, rating: 1, label: 'I', desc: 'Sangat baik' }] };
 
-// Boundaries: A < 5 -> 1.00, 5 <= A < 10 -> 0.85, 10 <= A < 20 -> 0.70, 20 <= A < 30 -> 0.40, A >= 30 -> 0.15.
+// Boundaries: A < 5 -> 1.00, 5 <= A < 10 -> 0.85, 10 <= A < 20 -> 0.70, 20 <= A <= 30 -> 0.40, A > 30 -> 0.15 (Romana ">30").
 export const SMR_F1 = { key: 'SMR_F1', title: 'SMR F1 (A = selisih arah, derajat)', source: `${ROM}, Tabel faktor penyesuaian`, rows: [
-  { min: NEG, rating: 1 }, { min: 5, rating: 0.85 }, { min: 10, rating: 0.7 }, { min: 20, rating: 0.4 }, { min: 30, rating: 0.15 }] };
+  { min: NEG, rating: 1 }, { min: 5, rating: 0.85 }, { min: 10, rating: 0.7 }, { min: 20, rating: 0.4 }, { min: 30 + EPS, rating: 0.15 }] };
 
 export const SMR_F2 = { key: 'SMR_F2', title: 'SMR F2 (B = dip bidang atau plunge garis potong)', source: `${ROM}, Tabel faktor penyesuaian; toppling F2 = 1`, rows: [
-  { min: NEG, rating: 0.15 }, { min: 20, rating: 0.4 }, { min: 30, rating: 0.7 }, { min: 35, rating: 0.85 }, { min: 45, rating: 1 }] };
+  { min: NEG, rating: 0.15 }, { min: 20, rating: 0.4 }, { min: 30, rating: 0.7 }, { min: 35, rating: 0.85 }, { min: 45 + EPS, rating: 1 }] };
 
 // C = bj - bs: C < -10 -> -60; -10 <= C < 0 -> -50; C = 0 -> -25; 0 < C <= 10 -> -6; C > 10 -> 0.
 export const SMR_F3_PLANAR = { key: 'SMR_F3_PLANAR', title: 'SMR F3 bidang dan baji (C = dip bidang - dip lereng)', source: `${ROM}, Tabel faktor penyesuaian (nilai Bieniawski)`, rows: [

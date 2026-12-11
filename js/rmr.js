@@ -13,7 +13,8 @@ export function rmrBasic(station, critical) {
   const missing = [], rows = [];
 
   let ucs = station.ucs?.value, ucsAssumed = station.ucs?.source === 'literatur', ucsNote = station.ucs?.source || '';
-  if (ucs == null && station.strength) {
+  // Spec 8.2 order: lab/estimate, then field strength class, then literature.
+  if ((ucs == null || ucsAssumed) && station.strength) {
     ucs = RT.rateId(RT.STRENGTH_MID, station.strength)?.rating; ucsAssumed = true; ucsNote = `titik tengah kelas ${station.strength}`;
   }
   if (ucs == null) missing.push('UCS atau kelas kekuatan');

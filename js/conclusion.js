@@ -41,9 +41,10 @@ export function buildConclusion(r, st) {
     assumed.push(`SRF ${p.srf}`, `Jw dari kondisi air`);
   }
   if (r.hb) {
-    out.analisis.push(`Parameter Hoek-Brown: GSI ${r.hb.gsi}, mi ${r.hb.mi}, D ${r.hb.D}, σci ${n2(r.hb.sigci ?? 0)} MPa, mb ${r.hb.mb.toFixed(3)}, s ${r.hb.s.toExponential(3)}, a ${r.hb.a.toFixed(3)}.`);
+    out.analisis.push(`Parameter Hoek-Brown: GSI ${r.hb.gsi}, mi ${r.hb.mi}, D ${r.hb.D}, σci ${r.hb.sigci != null ? `${n2(r.hb.sigci)} MPa` : 'belum ada'}, mb ${r.hb.mb.toFixed(3)}, s ${r.hb.s.toExponential(3)}, a ${r.hb.a.toFixed(3)}.`);
     if (r.hb.miAssumed) assumed.push(`mi ${r.hb.mi} dari tabel Hoek`);
     if (r.hb.DAssumed) assumed.push(`D ${r.hb.D} dari metode penggalian`);
+    if (r.hb.sigciAssumed) assumed.push(`σci ${n2(r.hb.sigci)} MPa (bukan hasil uji)`);
   }
   assumed.push(`sudut gesek ${p.phi}°`, `batas lateral ${p.lateral}°`);
   out.analisis.push(`Asumsi yang dipakai: ${assumed.join(', ')}.`);
@@ -58,7 +59,7 @@ export function buildConclusion(r, st) {
 
   // Rekomendasi
   if (r.smr.min) {
-    const v = Math.max(10, r.smr.min.value); // Romana: no slope recorded below SMR 10
+    const v = Math.min(100, Math.max(10, r.smr.min.value)); // Romana bands cover 10-100
     const bands = RT.ROMANA_SUPPORT.rows.filter((b) => v >= b.smin && v <= b.smax);
     out.rekomendasi.push(`Tindakan menurut Romana untuk SMR ${n2(r.smr.min.value)}: ${bands.map((b) => low(b.label)).join('; ')}.`);
     if (r.smr.min.value < 10) out.rekomendasi.push('SMR di bawah 10 berada di luar rentang data Romana; lereng perlu ditinjau ulang secara menyeluruh.');
@@ -67,4 +68,10 @@ export function buildConclusion(r, st) {
   if (pot.some((k) => k.kind.startsWith('toppling'))) out.rekomendasi.push('Lakukan scaling pada blok lepas di face dan pantau crest terhadap retakan tarik.');
   if (['basah', 'menetes', 'mengalir'].includes(st.water)) out.rekomendasi.push('Perbaiki drainase permukaan dan pertimbangkan drainase dalam untuk menurunkan tekanan air pada bidang diskontinuitas.');
   return out;
+}
+
+// A user edit keeps the hash it was first based on, so a later change of inputs still shows as stale.
+export function saveSummaryEdit(prev, current, sec, text, inputHash) {
+  const lines = text.split('\n').map((t) => t.trim()).filter(Boolean);
+  return { ...current, [sec]: lines, edited: true, hash: prev?.edited ? prev.hash : inputHash };
 }

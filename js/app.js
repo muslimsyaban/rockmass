@@ -8,7 +8,7 @@ import { compressImage, renderAnnotated, mountEditor, setColor } from './photo.j
 import * as store from './store.js';
 import * as RT from './rating.js';
 import { analyzeStation } from './analysis.js';
-import { buildConclusion, ITALIC_TERMS } from './conclusion.js';
+import { buildConclusion, ITALIC_TERMS, saveSummaryEdit } from './conclusion.js';
 import { hbDefaults } from './hoekbrown.js';
 
 const $ = (id) => document.getElementById(id);
@@ -280,7 +280,7 @@ function hasilView(s) {
       r.smr.items.map((x) => [esc(x.name), x.mode, fx(x.A, 1), x.F1, x.F2, x.F3, x.F4, fx(x.value, 1), x.cls.label])) + src(RT.SMR_F1.source)) : '')
     + (r.q.ok ? det(`Q = ${fx(r.q.value, 3)}`, tbl(['Parameter', 'Masukan', 'Nilai', 'Sumber'],
       r.q.rows.map((x) => [x.param, `${esc(String(x.input))}${x.assumed ? ' <b class="asm">asumsi</b>' : ''}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}`, fx(x.rating, 3), src(x.source)]))) : '')
-    + (r.hb ? det('Hoek-Brown', tbl(['GSI', 'mi', 'D', 'σci', 'mb', 's', 'a'], [[r.hb.gsi, `${r.hb.mi}${r.hb.miAssumed ? ' <b class="asm">asumsi</b>' : ''}`, `${r.hb.D}${r.hb.DAssumed ? ' <b class="asm">asumsi</b>' : ''}`, r.hb.sigci ?? '-', r.hb.mb.toFixed(4), r.hb.s.toExponential(4), r.hb.a.toFixed(4)]]) + src(RT.HB_D.source)) : '')
+    + (r.hb ? det('Hoek-Brown', tbl(['GSI', 'mi', 'D', 'σci', 'mb', 's', 'a'], [[r.hb.gsi, `${r.hb.mi}${r.hb.miAssumed ? ' <b class="asm">asumsi</b>' : ''}`, `${r.hb.D}${r.hb.DAssumed ? ' <b class="asm">asumsi</b>' : ''}`, `${r.hb.sigci ?? '-'}${r.hb.sigciAssumed ? ' <b class="asm">asumsi</b>' : ''}`, r.hb.mb.toFixed(4), r.hb.s.toExponential(4), r.hb.a.toFixed(4)]]) + src(RT.HB_D.source)) : '')
     + '<a class="rowbtn" href="#/metode">Metode dan referensi</a>');
   const c = conclusionFor(s, r);
   const stale = s.summary?.edited && s.summary.hash !== r.inputHash;
@@ -457,7 +457,7 @@ const actions = {
           return b ? renderAnnotated(b, p.lines, s) : null;
         },
         chart: (s) => (s.joints.some((j) => j.dipDir != null) ? svgToPng(stationChartSvg(s)) : null),
-        results: new Map(session.stations.map((st) => { const r = analyzeStation(st); return [st.id, { result: r, conclusion: conclusionFor(st, r) }]; })),
+        results: new Map(session.stations.map((st) => { const r = analyzeStation(st); return [st.id, { result: r, conclusion: conclusionFor(st, r), stale: !!(st.summary?.edited && st.summary.hash !== r.inputHash) }]; })),
       });
       const name = exportFileName(session);
       const file = new File([zip], name, { type: 'application/zip' });
@@ -511,7 +511,7 @@ const changes = {
     const { s } = ctx();
     const r = analyzeStation(s);
     const c = conclusionFor(s, r);
-    s.summary = { ...c, [el.dataset.sec]: el.value.split('\n').map((t) => t.trim()).filter(Boolean), edited: true, hash: r.inputHash };
+    s.summary = saveSummaryEdit(s.summary, c, el.dataset.sec, el.value, r.inputHash);
     touched(); rerender();
   },
   openZip: async (el) => {
