@@ -12,10 +12,10 @@ function item(rmrb, name, mode, aj, bj, st, F4) {
   const F2 = toppling ? 1 : RT.rate(RT.SMR_F2, bj).rating;
   const C = toppling ? bj + st.slopeDip : bj - st.slopeDip;
   const F3 = RT.rate(toppling ? RT.SMR_F3_TOPPLE : RT.SMR_F3_PLANAR, C).rating;
-  const value = r2(rmrb + F1 * F2 * F3 + F4);
+  const value = rmrb + F1 * F2 * F3 + F4; // unrounded so the Excel formula reproduces it exactly
   const src = (t) => t.source;
   return {
-    name, mode, aj: r2(aj), bj: r2(bj), A: r2(A), C: r2(C), F1, F2, F3, F4, value, cls: RT.rate(RT.SMR_CLASS, value).row,
+    name, mode, aj, bj, A, C, F1, F2, F3, F4, value, cls: RT.rate(RT.SMR_CLASS, value).row,
     rows: [
       { param: 'F1', input: `A = ${r2(A)}°`, rating: F1, table: 'SMR_F1', source: src(RT.SMR_F1) },
       { param: 'F2', input: toppling ? 'toppling' : `B = ${r2(bj)}°`, rating: F2, table: 'SMR_F2', source: src(RT.SMR_F2) },

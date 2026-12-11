@@ -2,6 +2,7 @@
 import * as T from './tables.js';
 import { formatOrientation } from './orientation.js';
 import { newSession, addStation, addJoint } from './model.js';
+import { addAnalysisSheets, conclusionText } from './workbook.js';
 
 export const APP_VERSION = '1.0.0';
 
@@ -82,7 +83,7 @@ function headers() {
   return Object.fromEntries(Object.entries(buildRows(s)).map(([k, v]) => [k, Object.keys(v[0])]));
 }
 
-// photoStore: { get(photo) -> Blob, getAnnotated(photo, station) -> Blob, chart?(station) -> Blob }
+// photoStore: { get(photo) -> Blob, getAnnotated(photo, station) -> Blob, chart?(station) -> Blob, results?: Map<id,{result,conclusion}> }
 export async function buildZip(session, photoStore, type = 'blob') {
   const rows = buildRows(session);
   const wb = XLSX.utils.book_new();
@@ -91,6 +92,10 @@ export async function buildZip(session, photoStore, type = 'blob') {
     const ws = data.length ? XLSX.utils.json_to_sheet(data) : XLSX.utils.aoa_to_sheet([headers()[name]]);
     XLSX.utils.book_append_sheet(wb, ws, name);
     zip.file(`csv/${name}.csv`, '﻿' + XLSX.utils.sheet_to_csv(ws));
+  }
+  if (photoStore.results) {
+    addAnalysisSheets(wb, session, photoStore.results);
+    zip.file('kesimpulan.txt', '\ufeff' + conclusionText(session, photoStore.results));
   }
   zip.file('data.xlsx', XLSX.write(wb, { type: 'array', bookType: 'xlsx' }));
   zip.file('sesi.json', JSON.stringify(session, null, 1));
