@@ -17,7 +17,7 @@ export function fromPole(v) {
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 // Axial mean: flip each pole to the side of the reference before summing.
-function meanPole(vs, ref) {
+export function meanPole(vs, ref) {
   const s = [0, 0, 0];
   for (const v of vs) { const k = dot(v, ref) < 0 ? -1 : 1; s[0] += k * v[0]; s[1] += k * v[1]; s[2] += k * v[2]; }
   const n = Math.hypot(...s);
@@ -59,4 +59,15 @@ export function project(dipDir, dip) {
   const r = Math.SQRT2 * Math.sin((dip * R) / 2);
   const tr = (dipDir + 180) * R;
   return { x: r * Math.sin(tr), y: r * Math.cos(tr) };
+}
+
+// Line common to two planes, lower hemisphere; null when the planes are within 5 degrees of parallel.
+export function intersection(a, b) {
+  const n1 = toPole(a.dipDir, a.dip), n2 = toPole(b.dipDir, b.dip);
+  let v = [n1[1] * n2[2] - n1[2] * n2[1], n1[2] * n2[0] - n1[0] * n2[2], n1[0] * n2[1] - n1[1] * n2[0]];
+  const len = Math.hypot(...v);
+  if (len < Math.sin(5 * R)) return null;
+  v = v.map((c) => c / len);
+  if (v[2] > 0) v = v.map((c) => -c);
+  return { trend: (Math.atan2(v[0], v[1]) / R + 360) % 360, plunge: Math.asin(Math.min(1, -v[2])) / R };
 }
