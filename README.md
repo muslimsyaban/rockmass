@@ -4,7 +4,7 @@ Aplikasi input data massa batuan di lapangan: data lereng dan kekar, foto singka
 
 ## Pasang ke tablet
 
-1. Buka alamat aplikasi di Chrome saat ada internet.
+1. Buka https://muslimsyaban.github.io/rockmass/ di Chrome saat ada internet.
 2. Menu ⋮ → **Tambahkan ke layar utama** / **Instal aplikasi**.
 3. Buka sekali lagi dari ikon. Setelah itu aplikasi jalan tanpa sinyal.
 4. Uji dengan mode pesawat: buka aplikasi, isi satu stasiun, lalu ekspor.
