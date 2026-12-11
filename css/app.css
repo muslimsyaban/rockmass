@@ -114,3 +114,6 @@ td .copy { border: 0; background: var(--accent-soft); color: var(--accent); bord
 .toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); opacity: 0; transition: .2s;
   background: #2c2c2e; color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 15px; z-index: 20; pointer-events: none; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 12px 4px; }
+.charts svg { width: 100%; height: auto; display: block; }
+.cell .val { margin-left: auto; color: var(--sub); }

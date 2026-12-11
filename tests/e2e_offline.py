@@ -115,6 +115,11 @@ async def run():
         await pg.click('#back')
         await pg.click('.list a >> nth=0')
         await pg.wait_for_selector('td:has-text("245/62")')
+        # rose + stereonet shown; 2 joints are too few for a set
+        assert await pg.locator('.charts svg').count() == 2
+        assert await pg.locator('[data-pole]').count() == 2
+        await pg.click('text=Kelompokkan set otomatis')
+        await pg.wait_for_selector('text=Belum ada kelompok yang jelas')
         await pg.click('#back')
 
         async with pg.expect_download() as dl:
@@ -129,7 +134,8 @@ async def run():
         pg.remove_listener('dialog', accept_all)
         async def dismiss(dg):
             dialogs.append(dg.message); await dg.dismiss()
-        pg.on('dialog', lambda dg: asyncio.ensure_future(dismiss(dg)))
+        dismiss_h = lambda dg: asyncio.ensure_future(dismiss(dg))
+        pg.on('dialog', dismiss_h)
         await pg.click('text=Sesi baru')
         await pg.wait_for_timeout(300)
         assert dialogs, 'no confirm before wiping exported session'
@@ -141,14 +147,24 @@ async def run():
         async with pg.expect_download() as dl2:
             await pg.click('text=Ekspor ZIP')
         await dl2.value
+
+        # open the first export again, as on a laptop: session and photo come back
+        pg.remove_listener('dialog', dismiss_h)
+        pg.on('dialog', accept_all)
+        await pg.set_input_files('label:has-text("Buka ZIP") input', zpath)
+        await pg.wait_for_selector('text=ZIP dibuka, 1 stasiun')
+        assert '2 kekar, 1 foto' in await pg.inner_text('.list a')
+        await pg.click('.list a >> nth=0')
+        await pg.wait_for_function("() => { const i = document.querySelector('.thumbs img'); return i && i.naturalWidth > 0; }")
         await b.close()
 
     assert not errors, errors
     z = zipfile.ZipFile(zpath)
+    open('/tmp/struktur.png', 'wb').write(z.read('grafik/ST-01_struktur.png')) if 'grafik/ST-01_struktur.png' in z.namelist() else None
     names = z.namelist()
     print(d.suggested_filename, names)
     assert d.suggested_filename.startswith('RockMass_') and d.suggested_filename.endswith('_Utara.zip')
-    for f in ['data.xlsx', 'sesi.json', 'csv/Kekar.csv']:
+    for f in ['data.xlsx', 'sesi.json', 'csv/Kekar.csv', 'grafik/ST-01_struktur.png']:
         assert f in names, f
     fotos = [n for n in names if n.startswith('foto/') and n.endswith('.jpg') and not n.endswith('_garis.jpg')]
     garis = [n for n in names if n.endswith('_garis.jpg')]

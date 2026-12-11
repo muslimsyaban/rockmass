@@ -79,3 +79,26 @@ test('empty sheets still carry header row', async () => {
   assert.match(csv, /^stasiun_id,no,set,jenis,dip_dir,dip/);
   assert.match((await zip.file('csv/Foto.csv').async('string')).replace(/^﻿/, ''), /^stasiun_id,foto_id,file/);
 });
+
+const { readZip } = await import('../js/export.js');
+test('chart png per station goes into grafik/', async () => {
+  const s = sample();
+  const store = { get: async () => null, getAnnotated: async () => null, chart: async (st) => (st.joints.length ? new Blob([new Uint8Array([9])]) : null) };
+  const zip = await JSZip.loadAsync(await buildZip(s, store, 'uint8array'));
+  assert.ok(zip.file('grafik/ST-01_struktur.png'));
+  assert.equal(zip.file('grafik/ST-03_struktur.png'), null);
+});
+test('readZip restores session and photos from an export', async () => {
+  const s = sample();
+  s.stations[0].photos.push({ id: 'F01-abc', blobKey: 'k', lines: [{ id: 'L', jointId: s.stations[0].joints[0].id, points: [] }] });
+  const store = { get: async () => new Blob([new Uint8Array([7, 7])]), getAnnotated: async () => null };
+  const back = await readZip(await buildZip(s, store, 'uint8array'));
+  assert.equal(back.session.stations.length, 3);
+  assert.equal(back.session.stations[0].photos[0].lines.length, 1);
+  const blob = await back.photo(back.session.stations[0], back.session.stations[0].photos[0]);
+  assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())], [7, 7]);
+});
+test('readZip rejects a zip that is not an export', async () => {
+  const z = new JSZip(); z.file('x.txt', 'hi');
+  await assert.rejects(readZip(await z.generateAsync({ type: 'uint8array' })), /Bukan file ekspor/);
+});

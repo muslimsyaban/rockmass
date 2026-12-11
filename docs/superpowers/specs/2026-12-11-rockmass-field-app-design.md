@@ -145,6 +145,12 @@ Arah tampilan (keputusan Claude, bisa diubah):
 - Tabel nilai UCS literatur per litologi, dengan sumber yang dicantumkan.
 - Kompresi foto, dengan batas sekitar 2–3 MB per foto.
 
+## 13a. Tambahan v1 (permintaan pengguna 2026-12-11)
+
+- Roset strike (10°) dan stereonet pole (equal-area, belahan bawah, bidang lereng sebagai garis putus-putus) per stasiun, di layar dan sebagai PNG di `grafik/` dalam ZIP.
+- Pengelompokan set otomatis: kumpulan pole terpadat dalam jendela 20°, minimal 3 kekar, diulang untuk sisa data. Hasil berupa usulan; set baru tersimpan setelah pengguna menekan "Terapkan".
+- Buka ZIP: ekspor dari satu perangkat bisa dibuka di perangkat lain (misalnya tab ke laptop) untuk dilanjutkan.
+
 ## 14. v2 (catatan, bukan bagian v1)
 
 Hitungan RMR89/SMR/Q, kesimpulan, stereonet dan analisis kinematik, grafik, bahan presentasi dengan template MPE, scanline, dan muat ulang `sesi.json` di laptop.

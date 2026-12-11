@@ -1,13 +1,15 @@
 import * as T from './tables.js';
 import { newSession, addStation, addJoint, autoLiteratureUcs, removeStation, removeJoint, uid } from './model.js';
 import { parseOrientation, formatOrientation } from './orientation.js';
-import { buildZip, exportFileName } from './export.js';
+import { buildZip, exportFileName, readZip } from './export.js';
+import { clusterSets } from './structure.js';
+import { roseSvg, stereoSvg, stationChartSvg } from './charts.js';
 import { compressImage, renderAnnotated, mountEditor, setColor } from './photo.js';
 import * as store from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
-let session, editor = null, notice = '', saveFailed = false;
+let session, editor = null, notice = '', saveFailed = false, proposal = null;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = () => session.settings.orientFormat;
@@ -92,7 +94,9 @@ function home() {
   ${notice ? `<div class="notice">${esc(notice)}</div>` : ''}
   <div class="btns"><button class="btn primary" data-act="newStation">Tambah stasiun</button></div>
   ${group('Stasiun', `<div class="list">${items || '<div class="empty">Belum ada stasiun</div>'}</div>`)}
-  <div class="btns two"><button class="btn" data-act="export" ${session.stations.length ? '' : 'disabled'}>Ekspor ZIP</button><a class="btn" href="#/set">Pengaturan</a></div>
+  <div class="btns two"><button class="btn" data-act="export" ${session.stations.length ? '' : 'disabled'}>Ekspor ZIP</button>
+    <label class="btn">Buka ZIP<input type="file" accept=".zip,application/zip" data-act-change="openZip" hidden></label></div>
+  <div class="btns"><a class="btn" href="#/set">Pengaturan</a></div>
   <p class="foot" id="exp-msg"></p>
   <div class="btns"><button class="btn danger" data-act="newSession">Sesi baru</button></div>`;
 }
@@ -143,11 +147,30 @@ function stationView(s) {
     + block('Batuan heterogen (Marinos dan Hoek)', choice('st', 'gsiHetero', T.GSI_HETERO, s.gsiHetero)))}
   ${group('Kekar', `<div class="tbl"><table><tr><th>No</th><th>${fmt() === 'strike' ? 'Strike/dip' : 'Dip dir/dip'}</th><th>Spasi</th><th>Persistensi</th><th>Bukaan</th><th>Infilling</th><th>Set</th><th></th></tr>
     ${rows || '<tr><td colspan="8" class="empty">Belum ada kekar</td></tr>'}</table></div><button class="rowbtn" data-act="newJoint">Tambah kekar</button>`)}
+  ${structureGroup(s)}
   ${group('Foto singkapan', `<div class="thumbs">${thumbs}</div>
     <label class="rowbtn">Ambil foto<input type="file" accept="image/*" capture="environment" data-act-change="photo" hidden></label>
     <label class="rowbtn">Pilih dari galeri<input type="file" accept="image/*" data-act-change="photo" hidden></label>`, '<p class="foot" id="photo-msg"></p>')}
   ${group('Catatan', `<textarea data-obj="st" data-field="note" placeholder="Catatan lapangan">${esc(s.note)}</textarea>`)}
   <div class="btns"><button class="btn danger" data-act="delStation">Hapus stasiun</button></div>`;
+}
+
+function structureGroup(s) {
+  const n = s.joints.filter((j) => j.dipDir != null && j.dip != null).length;
+  if (!n) return group('Roset dan stereonet', '<div class="empty">Isi orientasi kekar untuk melihat roset dan stereonet</div>');
+  const prop = proposal?.stationId === s.id ? proposal.result : null;
+  const setOf = (j) => prop?.sets.find((x) => x.members.includes(j.id))?.name ?? (prop?.random.includes(j.id) ? '' : j.set);
+  const shown = prop ? { ...s, joints: s.joints.map((j) => ({ ...j, set: setOf(j) })) } : s;
+  let body = `<div class="charts">${roseSvg(shown)}${stereoSvg(shown)}</div>`;
+  if (prop) {
+    body += prop.sets.length
+      ? prop.sets.map((x) => `<div class="cell"><span class="lbl"><span class="dot" style="background:${setColor(x.name)}"></span>${x.name}</span><span class="val">${orientText(Math.round(x.dipDir) % 360, Math.round(x.dip))}, ${x.members.length} kekar</span></div>`).join('')
+        + `<div class="cell"><span class="lbl">Tidak masuk set</span><span class="val">${prop.random.length} kekar</span></div>`
+        + '<button class="rowbtn" data-act="applySets">Terapkan set ini</button><button class="rowbtn" data-act="cancelSets">Batal</button>'
+      : '<div class="msg ok">Belum ada kelompok yang jelas. Tambah pengukuran, minimal 3 kekar searah.</div><button class="rowbtn" data-act="cancelSets">Tutup</button>';
+  } else body += '<button class="rowbtn" data-act="cluster">Kelompokkan set otomatis</button>';
+  return group('Roset dan stereonet', body,
+    `<p class="foot">${n} kekar terukur. Set dicari dari kumpulan pole terpadat dalam jendela 20°, minimal 3 kekar. Garis putus-putus adalah bidang lereng.</p>`);
 }
 
 function jointView(s, j) {
@@ -294,6 +317,16 @@ const actions = {
   },
   pan: (el) => { editor?.setMode('pan'); el.classList.add('on'); view.querySelector('.tools select').value = ''; },
   delLine: () => editor?.deleteSelected(),
+  cluster: () => { const { s } = ctx(); proposal = { stationId: s.id, result: clusterSets(s.joints) }; rerender(); },
+  cancelSets: () => { proposal = null; rerender(); },
+  applySets: () => {
+    const { s } = ctx();
+    const r = proposal?.result; if (!r) return;
+    const ids = new Set([...r.random, ...r.sets.flatMap((x) => x.members)]);
+    if (s.joints.some((j) => ids.has(j.id) && j.set) && !confirm('Set yang sudah diisi akan diganti dengan hasil pengelompokan. Lanjut?')) return;
+    for (const j of s.joints) if (ids.has(j.id)) j.set = r.sets.find((x) => x.members.includes(j.id))?.name ?? '';
+    proposal = null; touched(); rerender();
+  },
   delPhoto: async () => {
     const { s, p } = ctx(); if (!confirm('Hapus foto ini?')) return;
     s.photos = s.photos.filter((x) => x !== p); touched(); await saveNow();
@@ -310,6 +343,7 @@ const actions = {
           const b = p.lines.length && (await store.getPhoto(p.blobKey));
           return b ? renderAnnotated(b, p.lines, s) : null;
         },
+        chart: (s) => (s.joints.some((j) => j.dipDir != null) ? svgToPng(stationChartSvg(s)) : null),
       });
       const name = exportFileName(session);
       const file = new File([zip], name, { type: 'application/zip' });
@@ -338,6 +372,16 @@ const actions = {
   },
 };
 
+async function svgToPng(svg) {
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const c = document.createElement('canvas'); c.width = 1200; c.height = 680;
+    c.getContext('2d').drawImage(img, 0, 0, 1200, 680);
+    return await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('grafik gagal dibuat'))), 'image/png'));
+  } finally { URL.revokeObjectURL(url); }
+}
+
 const changes = {
   ucs: (el) => {
     const { s } = ctx();
@@ -349,6 +393,26 @@ const changes = {
   },
   ucsSrc: (el) => { const { s } = ctx(); if (s.ucs.value != null && s.ucs.source !== 'literatur') { s.ucs.source = el.value; touched(); rerender(); } },
   orientFormat: (el) => { session.settings.orientFormat = el.value; touched(); },
+  openZip: async (el) => {
+    const file = el.files?.[0]; el.value = ''; if (!file) return;
+    const msg = $('exp-msg');
+    const q = session.exported ? 'Ganti sesi di perangkat ini dengan isi ZIP?' : 'Sesi sekarang belum diekspor dan akan diganti isi ZIP. Lanjut?';
+    if (session.stations.length && !confirm(q)) return;
+    try {
+      msg.textContent = 'Membuka ZIP...';
+      const { session: s2, photo } = await readZip(file);
+      await store.clearAll();
+      for (const st of s2.stations) for (const p of st.photos) {
+        const b = await photo(st, p);
+        p.blobKey = b ? await store.putPhoto(b) : null;
+        p.thumbKey = b ? await store.putPhoto(await compressImage(b, 320)) : null;
+      }
+      s2.settings ??= { orientFormat: 'dipdir' };
+      session = s2; session.exported = true; proposal = null;
+      notice = `ZIP dibuka, ${session.stations.length} stasiun`;
+      await saveNow(); location.hash = '#/'; rerender();
+    } catch (err) { msg.textContent = `ZIP gagal dibuka: ${err?.message || err}`; }
+  },
   drawJoint: (el) => {
     editor?.setJoint(el.value || null); editor?.setMode(el.value ? 'draw' : 'pan');
     view.querySelector('.tools [data-act="pan"]').classList.toggle('on', !el.value);

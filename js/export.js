@@ -82,7 +82,7 @@ function headers() {
   return Object.fromEntries(Object.entries(buildRows(s)).map(([k, v]) => [k, Object.keys(v[0])]));
 }
 
-// photoStore: { get(photo) -> Blob, getAnnotated(photo, station) -> Blob }
+// photoStore: { get(photo) -> Blob, getAnnotated(photo, station) -> Blob, chart?(station) -> Blob }
 export async function buildZip(session, photoStore, type = 'blob') {
   const rows = buildRows(session);
   const wb = XLSX.utils.book_new();
@@ -101,6 +101,21 @@ export async function buildZip(session, photoStore, type = 'blob') {
       const ann = await photoStore.getAnnotated(p, s);
       if (ann) zip.file(photoName(s, p, '_garis'), await ann.arrayBuffer());
     }
+    const chart = await photoStore.chart?.(s);
+    if (chart) zip.file(`grafik/${safe(s.id)}_struktur.png`, await chart.arrayBuffer());
   }
   return zip.generateAsync({ type });
+}
+
+// Opens an export ZIP from another device so the session can be edited here.
+export async function readZip(data) {
+  const zip = await JSZip.loadAsync(data);
+  const f = zip.file('sesi.json');
+  const session = f && JSON.parse(await f.async('string'));
+  if (!Array.isArray(session?.stations)) throw new Error('Bukan file ekspor Rock Mass');
+  const photo = async (s, p) => {
+    const e = zip.file(photoName(s, p));
+    return e ? new Blob([await e.async('uint8array')], { type: 'image/jpeg' }) : null;
+  };
+  return { session, photo };
 }
