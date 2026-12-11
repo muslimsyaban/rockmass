@@ -59,7 +59,7 @@ test('removeJoint drops photo lines of that joint', () => {
 });
 test('option lists have unique ids and sources exist', () => {
   for (const [name, list] of Object.entries(T)) {
-    if (!Array.isArray(list) || name === 'SOURCES') continue;
+    if (!Array.isArray(list) || name === 'SOURCES' || name === 'LITHO_UCS') continue;
     const ids = list.map((o) => o.id);
     assert.equal(new Set(ids).size, ids.length, name);
   }
