@@ -4,8 +4,18 @@ import { formatOrientation } from './orientation.js';
 
 export const APP_VERSION = '1.0.0';
 
+const safe = (s) => String(s).replace(/[^A-Za-z0-9_.-]+/g, '-').replace(/^-+|-+$/g, '') || 'NA';
+const photoName = (s, p, suffix = '') => `foto/${safe(s.id)}_${safe(p.id)}${suffix}.jpg`;
 const lab = (list, id) => (id == null ? '' : list.find((o) => o.id === id)?.label ?? id);
 const v = (x) => (x == null ? '' : x);
+
+const p2 = (n) => String(n).padStart(2, '0');
+// Local wall-clock time (mine runs on WITA), not UTC.
+export function localTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
 
 function orient(dipDir, dip, fmt) {
   return dipDir == null || dip == null ? '' : formatOrientation(dipDir, dip, fmt);
@@ -16,7 +26,7 @@ export function buildRows(session) {
   const Stasiun = [], Kekar = [], Foto = [];
   for (const s of session.stations) {
     Stasiun.push({
-      stasiun_id: s.id, pit: v(s.pit), blok: s.blok, waktu: s.time,
+      stasiun_id: s.id, pit: v(s.pit), blok: s.blok, waktu: localTime(s.time),
       lat: v(s.lat), lon: v(s.lon), gps_akurasi_m: v(s.gpsAcc),
       lereng_dip_dir: v(s.slopeDipDir), lereng_dip: v(s.slopeDip), lereng_input: orient(s.slopeDipDir, s.slopeDip, fmt),
       tinggi_m: v(s.slopeHeight), jenis_lereng: lab(T.SLOPE_TYPE, s.slopeType), metode_gali: lab(T.EXCAVATION, s.excavation),
@@ -39,7 +49,7 @@ export function buildRows(session) {
     }
     for (const p of s.photos) {
       Foto.push({
-        stasiun_id: s.id, foto_id: p.id, file: `foto/${s.id}_${p.id}.jpg`, file_garis: `foto/${s.id}_${p.id}_garis.jpg`,
+        stasiun_id: s.id, foto_id: p.id, file: photoName(s, p), file_garis: photoName(s, p, '_garis'),
         jumlah_garis: p.lines.length,
         set_bergaris: [...new Set(p.lines.map((l) => s.joints.find((j) => j.id === l.jointId)?.set).filter(Boolean))].join(', '),
       });
@@ -48,13 +58,12 @@ export function buildRows(session) {
   const Info = [
     { kunci: 'format_orientasi', nilai: fmt === 'strike' ? 'strike/dip (right-hand rule)' : 'dip direction/dip' },
     { kunci: 'versi_aplikasi', nilai: APP_VERSION },
-    { kunci: 'diekspor', nilai: new Date().toISOString() },
+    { kunci: 'diekspor', nilai: localTime(new Date().toISOString()) },
     ...T.SOURCES.map((s, i) => ({ kunci: `sumber_${i + 1}`, nilai: s })),
   ];
   return { Stasiun, Kekar, Foto, Info };
 }
 
-const safe = (s) => String(s).replace(/[^A-Za-z0-9_.-]+/g, '-').replace(/^-+|-+$/g, '') || 'NA';
 
 export function exportFileName(session) {
   const d = new Date(session.createdAt);
@@ -78,9 +87,9 @@ export async function buildZip(session, photoStore, type = 'blob') {
   for (const s of session.stations) {
     for (const p of s.photos) {
       const orig = await photoStore.get(p);
-      if (orig) zip.file(`foto/${s.id}_${p.id}.jpg`, await orig.arrayBuffer());
+      if (orig) zip.file(photoName(s, p), await orig.arrayBuffer());
       const ann = await photoStore.getAnnotated(p, s);
-      if (ann) zip.file(`foto/${s.id}_${p.id}_garis.jpg`, await ann.arrayBuffer());
+      if (ann) zip.file(photoName(s, p, '_garis'), await ann.arrayBuffer());
     }
   }
   return zip.generateAsync({ type });

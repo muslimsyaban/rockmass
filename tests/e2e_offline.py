@@ -29,7 +29,8 @@ async def run():
         pg = await ctx.new_page()
         errors = []
         pg.on('pageerror', lambda e: errors.append(str(e)))
-        pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+        accept_all = lambda d: asyncio.ensure_future(d.accept())
+        pg.on('dialog', accept_all)
 
         await pg.goto(URL)
         ready = await pg.evaluate("""() => Promise.race([
@@ -49,6 +50,9 @@ async def run():
 
         await pg.click('text=+ Stasiun')
         await pg.click('button.chip:has-text("Utara")')
+        await pg.fill('[data-field=id]', 'HW/P6'); await pg.press('[data-field=id]', 'Tab')
+        await pg.wait_for_selector('text=ID tidak boleh berisi')
+        assert await pg.input_value('[data-field=id]') == 'ST-01'
         await pg.click('text=Ambil GPS')
         await pg.wait_for_selector('text=GPS tidak tersedia, isi manual', timeout=20000)
         await pg.fill('[data-field=lat]', '0.85'); await pg.press('[data-field=lat]', 'Tab')
@@ -86,9 +90,14 @@ async def run():
         await pg.click('a:has-text("Selesai")')
         await pg.wait_for_selector('text=1 garis')
 
-        # tab killed mid-session: data comes back
+        # tab killed mid-session while still typing: data comes back
         await pg.wait_for_timeout(600)
+        await pg.fill('textarea[data-field=note]', 'retakan baru di crest')
+        await pg.evaluate("""() => { Object.defineProperty(document, 'hidden', {value: true, configurable: true});
+            document.dispatchEvent(new Event('visibilitychange')); }""")
+        await pg.wait_for_timeout(150)
         await pg.reload()
+        assert await pg.input_value('textarea[data-field=note]') == 'retakan baru di crest'
         await pg.wait_for_selector('text=1 garis')
         await pg.click('a:has-text("Sesi")')
         await pg.wait_for_selector('text=Sesi dilanjutkan · 1 stasiun')
@@ -109,6 +118,24 @@ async def run():
         zpath = os.path.join(tmp, d.suggested_filename)
         await d.save_as(zpath)
         await pg.wait_for_selector('text=Sudah diekspor')
+
+        # I-3: exported session still asks before wiping; dismiss keeps data
+        dialogs = []
+        pg.remove_listener('dialog', accept_all)
+        async def dismiss(dg):
+            dialogs.append(dg.message); await dg.dismiss()
+        pg.on('dialog', lambda dg: asyncio.ensure_future(dismiss(dg)))
+        await pg.click('text=Sesi baru')
+        await pg.wait_for_timeout(300)
+        assert dialogs, 'no confirm before wiping exported session'
+        assert await pg.locator('table.data tbody tr').count() == 1
+
+        # I-6: a photo whose blob is gone must not block export
+        await pg.evaluate("""() => new Promise((res) => { const r = indexedDB.open('rockmass');
+            r.onsuccess = () => { const t = r.result.transaction('photos', 'readwrite'); t.objectStore('photos').clear(); t.oncomplete = res; }; })""")
+        async with pg.expect_download() as dl2:
+            await pg.click('text=Ekspor ZIP')
+        await dl2.value
         await b.close()
 
     assert not errors, errors

@@ -51,3 +51,22 @@ test('zip contains xlsx with four sheets, json, csv', async () => {
   assert.deepEqual(wb.SheetNames, ['Stasiun', 'Kekar', 'Foto', 'Info']);
   assert.equal(JSON.parse(await zip.file('sesi.json').async('string')).stations.length, 3);
 });
+
+test('I-5: photo entry names inside zip are safe and match Foto sheet', async () => {
+  const s = sample();
+  s.stations[0].id = 'HW/P6: "a"';
+  s.stations[0].photos.push({ id: 'F01-abc', blobKey: 'k', lines: [] });
+  const r = buildRows(s);
+  assert.match(r.Foto[0].file, /^foto\/[A-Za-z0-9_.-]+\.jpg$/);
+  const photos = { get: async () => new Blob([new Uint8Array([1])]), getAnnotated: async () => null };
+  const zip = await JSZip.loadAsync(await buildZip(s, photos, 'uint8array'));
+  assert.ok(zip.file(r.Foto[0].file), r.Foto[0].file);
+});
+test('I-9: times exported in local time, not UTC', () => {
+  const prev = process.env.TZ;
+  process.env.TZ = 'Asia/Makassar';
+  const s = sample();
+  s.stations[0].time = '2026-12-10T23:30:00Z';
+  assert.equal(buildRows(s).Stasiun[0].waktu, '2026-12-11 07:30');
+  process.env.TZ = prev;
+});

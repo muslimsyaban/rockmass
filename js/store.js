@@ -19,6 +19,7 @@ async function tx(store, mode, fn) {
     const req = fn(t.objectStore(store));
     t.oncomplete = () => res(req?.result);
     t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error || new Error('transaksi dibatalkan')); // quota full aborts, not errors
   });
 }
 

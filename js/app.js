@@ -20,9 +20,22 @@ let saveTimer;
 function touched() {
   session.exported = false;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => store.saveSession(session).then(showStatus), 300);
+  saveTimer = setTimeout(saveNow, 300);
   showStatus();
 }
+function saveNow() {
+  clearTimeout(saveTimer);
+  return store.saveSession(session).then(showStatus, () => {
+    statusEl.textContent = 'GAGAL MENYIMPAN — segera ekspor';
+    statusEl.className = 'status warn';
+  });
+}
+// Android may kill a backgrounded tab: commit the focused field and save at once.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden || !session) return;
+  document.activeElement?.blur?.();
+  saveNow();
+});
 function showStatus() {
   statusEl.textContent = session.exported ? 'Sudah diekspor' : 'Belum diekspor';
   statusEl.className = 'status' + (session.exported ? '' : ' warn');
@@ -86,7 +99,7 @@ function stationView(s) {
   return `<p class="meta"><a href="#/">Sesi</a> › ${s.id}</p>
   <h1>${esc(s.id)}</h1>
   <h2>A. Lokasi</h2><div class="sheet">
-    <div class="row">${field('ID stasiun', txt('st', 'id', s.id))}${field('Blok', txt('st', 'blok', s.blok))}</div>
+    <div class="row">${field('ID stasiun', txt('st', 'id', s.id))}${field('Blok', txt('st', 'blok', s.blok))}<span class="err" id="id-msg"></span></div>
     <div class="row">${field('Pit', chips('st', 'pit', [{ id: 'Utara', label: 'Utara' }, { id: 'Selatan', label: 'Selatan' }], s.pit))}</div>
     <div class="row">${field('Lat', num('st', 'lat', s.lat))}${field('Lon', num('st', 'lon', s.lon))}
       <button data-act="gps">Ambil GPS</button><span class="meta" id="gps-msg">${s.gpsAcc != null ? `GPS ±${Math.round(s.gpsAcc)} m` : ''}</span></div>
@@ -257,8 +270,10 @@ const actions = {
   delJoint: () => { const { s, j } = ctx(); if (!confirm(`Hapus ${j.set}? Garisnya di foto ikut terhapus.`)) return; removeJoint(s, j.id); touched(); location.hash = `#/st/${s.id}`; },
   delStation: async () => {
     const { s } = ctx(); if (!confirm(`Hapus ${s.id} beserta kekar dan fotonya?`)) return;
-    for (const p of s.photos) await store.deletePhoto(p.blobKey);
-    removeStation(session, s.id); touched(); location.hash = '#/';
+    const keys = s.photos.map((p) => p.blobKey);
+    removeStation(session, s.id); touched(); await saveNow();
+    for (const k of keys) await store.deletePhoto(k);
+    location.hash = '#/';
   },
   drawJoint: (el) => {
     editor?.setJoint(el.dataset.id); editor?.setMode('draw');
@@ -268,7 +283,7 @@ const actions = {
   delLine: () => editor?.deleteSelected(),
   delPhoto: async () => {
     const { s, p } = ctx(); if (!confirm('Hapus foto ini?')) return;
-    s.photos = s.photos.filter((x) => x !== p); await store.deletePhoto(p.blobKey); touched(); location.hash = `#/st/${s.id}`;
+    s.photos = s.photos.filter((x) => x !== p); touched(); await saveNow(); await store.deletePhoto(p.blobKey); location.hash = `#/st/${s.id}`;
   },
   export: async () => {
     const msg = document.getElementById('exp-msg');
@@ -276,17 +291,24 @@ const actions = {
     try {
       const zip = await buildZip(session, {
         get: (p) => store.getPhoto(p.blobKey),
-        getAnnotated: async (p, s) => (p.lines.length ? renderAnnotated(await store.getPhoto(p.blobKey), p.lines, s) : null),
+        getAnnotated: async (p, s) => {
+          const b = p.lines.length && (await store.getPhoto(p.blobKey));
+          return b ? renderAnnotated(b, p.lines, s) : null;
+        },
       });
       const name = exportFileName(session);
       const file = new File([zip], name, { type: 'application/zip' });
-      if (navigator.canShare?.({ files: [file] }) && confirm('Bagikan ZIP (WA/Drive)? Batal = simpan ke Download.')) {
-        await navigator.share({ files: [file], title: name });
-      } else {
+      const download = () => {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(zip); a.download = name; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      }
+      };
+      if (navigator.canShare?.({ files: [file] }) && confirm('Bagikan ZIP (WA/Drive)? Batal = simpan ke Download.')) {
+        try { await navigator.share({ files: [file], title: name }); } catch (err) {
+          if (err?.name !== 'NotAllowedError') throw err;
+          download(); // gesture expired while building the ZIP
+        }
+      } else download();
       session.exported = true;
       await store.saveSession(session); showStatus();
       msg.textContent = `Diekspor: ${name}`;
@@ -295,7 +317,8 @@ const actions = {
     }
   },
   newSession: async () => {
-    if (!session.exported && session.stations.length && !confirm('Belum diekspor. Hapus semua data sesi ini?')) return;
+    const q = session.exported ? 'Hapus semua data sesi ini dari tablet? Pastikan ZIP sudah terkirim.' : 'Belum diekspor. Hapus semua data sesi ini?';
+    if (session.stations.length && !confirm(q)) return;
     await store.clearAll(); session = newSession(); banner = ''; await store.saveSession(session); showStatus(); location.hash = '#/'; rerender();
   },
 };
@@ -347,7 +370,9 @@ view.addEventListener('change', (e) => {
   const o = el.dataset.obj === 'j' ? j : s;
   if (el.dataset.field === 'id') {
     const id = el.value.trim();
-    if (!id || session.stations.some((x) => x !== s && x.id === id)) { el.value = s.id; return; }
+    const msg = document.getElementById('id-msg');
+    if (/[\/%#<>"'?\\]/.test(id)) { el.value = s.id; msg.textContent = 'ID tidak boleh berisi / % # < > " \' ? \\'; return; }
+    if (!id || session.stations.some((x) => x !== s && x.id === id)) { el.value = s.id; msg.textContent = id ? 'ID sudah dipakai' : ''; return; }
     s.id = id; touched(); location.hash = `#/st/${encodeURIComponent(id)}`; return;
   }
   o[el.dataset.field] = el.type === 'number' ? (el.value === '' ? null : Number(el.value)) : el.value;
