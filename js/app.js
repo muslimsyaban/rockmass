@@ -196,12 +196,26 @@ function jointView(s, j) {
   </div>`;
 }
 
+async function fillStorage() {
+  const mb = (b) => `${(b / 1048576).toFixed(b < 1048576 * 10 ? 1 : 0)} MB`;
+  const est = await navigator.storage?.estimate?.().catch(() => null);
+  const persisted = await navigator.storage?.persisted?.().catch(() => null);
+  const set = (id, t) => { const el = $(id); if (el) el.textContent = t; };
+  set('st-used', est ? mb(est.usage) : 'tidak diketahui');
+  set('st-quota', est ? mb(est.quota) : 'tidak diketahui');
+  set('st-persist', persisted == null ? 'tidak diketahui' : persisted ? 'Aktif' : 'Belum aktif');
+}
+
 function settingsView() {
   setBar('Pengaturan', '#/', '‹ Sesi');
   return `${group('Orientasi', cell('Format', `<select data-act-change="orientFormat">
       <option value="dipdir" ${fmt() === 'dipdir' ? 'selected' : ''}>Dip direction/dip</option>
       <option value="strike" ${fmt() === 'strike' ? 'selected' : ''}>Strike/dip (right-hand rule)</option></select>`),
     '<p class="foot">Data selalu disimpan sebagai dip direction/dip. Format ini hanya mengubah isian dan tampilan.</p>')}
+  ${group('Penyimpanan di perangkat', '<div class="cell"><span class="lbl">Terpakai</span><span class="val" id="st-used">...</span></div>'
+    + '<div class="cell"><span class="lbl">Batas dari browser</span><span class="val" id="st-quota">...</span></div>'
+    + '<div class="cell"><span class="lbl">Penyimpanan permanen</span><span class="val" id="st-persist">...</span></div>',
+    '<p class="foot">Tanpa penyimpanan permanen, browser boleh menghapus data saat memori perangkat hampir penuh. Ekspor ZIP tiap selesai lapangan.</p>')}
   ${group('Sumber tabel', T.SOURCES.map((s) => `<div class="cell" style="font-size:14px">${esc(s)}</div>`).join(''))}
   <p class="foot">Versi 1.1</p>`;
 }
@@ -243,7 +257,7 @@ function route() {
   let id = null;
   try { id = m && decodeURIComponent(m[1]); } catch { /* bad link, go home */ }
   const s = id && station(id);
-  if (hash === '/set') view.innerHTML = settingsView();
+  if (hash === '/set') { view.innerHTML = settingsView(); fillStorage(); }
   else if (s && m[2] === 'j' && s.joints.find((j) => j.id === m[3])) view.innerHTML = jointView(s, s.joints.find((j) => j.id === m[3]));
   else if (s && m[2] === 'foto' && s.photos.find((p) => p.id === m[3])) return photoView(s, s.photos.find((p) => p.id === m[3]));
   else if (s) { view.innerHTML = stationView(s); loadThumbs(); }
