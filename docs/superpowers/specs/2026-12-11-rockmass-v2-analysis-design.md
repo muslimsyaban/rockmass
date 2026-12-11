@@ -13,6 +13,7 @@ v1 sudah memindahkan pencatatan lapangan ke tablet. Waktu yang masih terbuang ad
 - Halaman **Hasil** di aplikasi, plus **ringkasan 16:9 per stasiun** (PNG dan PDF) dengan format sendiri, untuk dipresentasikan langsung atau ditempel ke PPT.
 - **Excel dengan rumus hidup** dan tabel bobot yang bisa diedit, untuk audit dan pembobotan versi pengguna.
 - Dapat ditelusuri di aplikasi: rincian rating per parameter dengan sumber, keterangan kelas di setiap isian, dan halaman Metode dan Referensi.
+- Kalkulator dan konversi mandiri (triaxial, Mohr-Coulomb dan Hoek-Brown, PLI, Schmidt, Erm, satuan) serta Q-slope (§8.8–8.9).
 - Semua jalan offline dan sama di tablet maupun PC.
 
 ## 3. Bukan sasaran
@@ -20,7 +21,6 @@ v1 sudah memindahkan pencatatan lapangan ke tablet. Waktu yang masih terbuang ad
 - Template PPT perusahaan (pengguna memilih format sendiri).
 - Mengedit tabel bobot di dalam aplikasi. Pembobotan alternatif dilakukan di Excel.
 - Analisis stabilitas numerik (FK, LEM). Aplikasi hanya menyiapkan parameter Hoek-Brown untuk Slide/GeoStudio.
-- Q-slope (Bar & Barton 2017): butuh isian lapangan baru, jadi kandidat v3.
 - Pengelompokan atau analisis gabungan lintas stasiun.
 
 ## 4. Anti-sasaran
@@ -127,6 +127,38 @@ Sudut gesek φ default 30°, batas lateral default 20°, keduanya bisa diubah pe
 - **Spasi semu** per set dari jarak berurutan. **Spasi sebenarnya** = spasi semu × |cos δ|, dengan δ = sudut antara pita dan normal set. Bobot Terzaghi w = 1/|cos δ|, dibatasi 10.
 - **RQD** teoritis = 100·e^(−0.1λ)·(0.1λ + 1), dengan ambang 0.1 m.
 - Kalau scanline ada, hasilnya menggantikan spasi kelas dan RQD perkiraan di RMR, dan sumbernya ditandai "scanline".
+
+### 8.8 Kalkulator dan konversi (permintaan pengguna, 14:41)
+
+Menu **Kalkulator** berdiri sendiri, tidak butuh data stasiun. Setiap alat menampilkan rumus, sumber, dan asumsinya, ditambah tombol salin hasil.
+
+- **Triaxial → parameter batuan utuh**: masukan pasangan (σ3, σ1), minimal 3 titik, ditambah UCS opsional.
+  - Hoek-Brown: regresi linear y = (σ1 − σ3)² terhadap x = σ3 (Hoek & Brown 1980; Hoek 2007), menghasilkan σci = √b dan mi = m/σci, serta R².
+  - Mohr-Coulomb: regresi σ1 = k·σ3 + b, dengan φ = asin((k − 1)/(k + 1)) dan c = b·(1 − sinφ)/(2·cosφ).
+  - Grafik selubung beserta titik uji.
+- **Mohr-Coulomb → UCS**: σc = 2c·cosφ/(1 − sinφ), dan arah sebaliknya kalau salah satu besaran diketahui.
+- **Hoek-Brown → Mohr-Coulomb setara** (Hoek, Carranza-Torres & Corkum 2002). Rumus c′ dan φ′ untuk σ3n = σ3max/σci. Untuk lereng, σ3max = 0.72·σcm·(σcm/(γH))^−0.91. Masukannya GSI, mi, D, σci, γ, H.
+- **Mohr-Coulomb → Hoek-Brown**: tidak ada rumus tunggal. Dibuat dengan mencocokkan selubung HB (dengan GSI dan D dari pengguna) ke garis MC pada rentang σ3 yang sama dengan cara kuadrat terkecil. Hasilnya diberi label "pendekatan".
+- **Kekuatan massa batuan global σcm** (Hoek dkk. 2002) dan **modulus Erm** (Hoek & Diederichs 2006: versi sederhana dari GSI dan D, dan versi dengan Ei kalau Ei diketahui).
+- **PLI → UCS**: Is50 = F·Is dengan F = (De/50)^0.45 (ISRM 1985); UCS = K·Is50, K default 24, bisa diubah, dan sumbernya dicantumkan.
+- **Schmidt hammer → UCS**: beberapa korelasi terbitan (dicari dan dicantumkan sumbernya saat dibangun, misalnya Katz dkk. 2000 dan Aydin & Basu 2005), dengan tipe palu L/N.
+- **RMR, SMR, Q cepat**: formulir langsung tanpa stasiun, memakai modul hitungan yang sama.
+- **Satuan**: MPa, kPa, kg/cm², psi; densitas (g/cm³) ke berat isi (kN/m³).
+
+Hasil yang terkait stasiun (c′, φ′ setara, σcm, Erm) ikut dihitung di halaman Hasil dan masuk sheet `HoekBrown` di Excel berumus. Untuk itu ada isian per stasiun: berat isi γ (default per litologi, ditandai asumsi) dan tinggi lereng (sudah ada dari v1).
+
+### 8.9 Q-slope (Bar & Barton 2017), opsional per stasiun
+
+- Q-slope = (RQD/Jn)·(Jr/Ja)₀·(Jwice/SRFslope). Faktor orientasi O memakai set penentu dari kinematik.
+- Isian tambahan di halaman Hasil: Jwice (lingkungan dan air) dan SRFa, SRFb, SRFc (SRFslope = nilai terbesar). Semua dipilih dengan tap, berdasarkan tabel Bar & Barton.
+- Sudut lereng stabil β = 20·log10(Q-slope) + 65°, dibandingkan dengan dip lereng terukur sebagai cek desain.
+
+### 8.10 Urutan pembangunan (usulan Claude)
+
+v2 dibangun dalam tiga tahap. Setiap tahap bisa dipakai begitu selesai:
+1. Hitungan stasiun (RMR, SMR, Q, GSI/HB, kinematik) dan kesimpulan, beserta Excel berumus.
+2. Kalkulator dan konversi (§8.8) serta Q-slope (§8.9).
+3. Ringkasan 16:9 dan scanline.
 
 ## 9. Pertanggungjawaban
 
