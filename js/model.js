@@ -60,3 +60,8 @@ export function removeJoint(station, jointId) {
   station.joints = station.joints.filter((j) => j.id !== jointId);
   for (const p of station.photos) p.lines = p.lines.filter((l) => l.jointId !== jointId);
 }
+
+// Analysis parameters per station; anything the user has not set falls back to the stated default.
+export function analysisParams(station) {
+  return { phi: 30, lateral: 20, srf: 2.5, mi: null, D: null, ...station.analysis };
+}
