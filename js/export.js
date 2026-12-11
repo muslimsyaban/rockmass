@@ -1,6 +1,7 @@
 // Builds the export ZIP. Needs globals XLSX (SheetJS) and JSZip, loaded from vendor/.
 import * as T from './tables.js';
 import { formatOrientation } from './orientation.js';
+import { newSession, addStation, addJoint } from './model.js';
 
 export const APP_VERSION = '1.0.0';
 
@@ -72,13 +73,22 @@ export function exportFileName(session) {
   return `RockMass_${date}_${safe(pits.length ? pits.join('-') : 'NA')}.zip`;
 }
 
+// Column names for empty sheets, taken from the row builder itself so they never drift.
+function headers() {
+  const s = newSession();
+  const st = addStation(s, {});
+  addJoint(st);
+  st.photos.push({ id: 'x', lines: [] });
+  return Object.fromEntries(Object.entries(buildRows(s)).map(([k, v]) => [k, Object.keys(v[0])]));
+}
+
 // photoStore: { get(photo) -> Blob, getAnnotated(photo, station) -> Blob }
 export async function buildZip(session, photoStore, type = 'blob') {
   const rows = buildRows(session);
   const wb = XLSX.utils.book_new();
   const zip = new JSZip();
   for (const [name, data] of Object.entries(rows)) {
-    const ws = XLSX.utils.json_to_sheet(data.length ? data : [{}]);
+    const ws = data.length ? XLSX.utils.json_to_sheet(data) : XLSX.utils.aoa_to_sheet([headers()[name]]);
     XLSX.utils.book_append_sheet(wb, ws, name);
     zip.file(`csv/${name}.csv`, '﻿' + XLSX.utils.sheet_to_csv(ws));
   }

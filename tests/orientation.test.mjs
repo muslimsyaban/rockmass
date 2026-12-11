@@ -37,3 +37,8 @@ test('format pads azimuth', () => {
   assert.equal(formatOrientation(45, 30, 'dipdir'), '045/30');
   assert.equal(formatOrientation(245, 62, 'strike'), '155/62');
 });
+test('format pads decimals and never shows 360', () => {
+  assert.equal(formatOrientation(45.5, 30, 'dipdir'), '045.5/30');
+  assert.equal(formatOrientation(359.96, 30, 'dipdir'), '000/30');
+  assert.equal(formatOrientation(5, 30, 'dipdir'), '005/30');
+});

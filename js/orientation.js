@@ -16,7 +16,10 @@ export function parseOrientation(format, a, b) {
   return { ok: true, dipDir, dip };
 }
 
-const pad = (n) => String(Math.round(n * 10) / 10).padStart(3, '0');
+function pad(n) {
+  const [i, d] = String((Math.round(n * 10) / 10) % 360).split('.');
+  return i.padStart(3, '0') + (d ? `.${d}` : '');
+}
 
 export function formatOrientation(dipDir, dip, format) {
   const az = format === 'strike' ? (dipDir + 270) % 360 : dipDir;

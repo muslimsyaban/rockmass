@@ -40,11 +40,12 @@ export function fitSize(w, h, maxEdge) {
   return { w: Math.round(w * k), h: Math.round(h * k) };
 }
 
-const toBlob = (canvas) => new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
+const toBlob = (canvas) => new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('gambar gagal dibuat'))), 'image/jpeg', 0.85));
 
-export async function compressImage(file) {
+// shortcut: decodes the full image first; fine for 12-16 MP tablet cameras, revisit for 48 MP+ phones.
+export async function compressImage(file, maxEdge = 2560) {
   const bmp = await createImageBitmap(file);
-  const { w, h } = fitSize(bmp.width, bmp.height, 2560);
+  const { w, h } = fitSize(bmp.width, bmp.height, maxEdge);
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   c.getContext('2d').drawImage(bmp, 0, 0, w, h);
@@ -88,14 +89,14 @@ export async function mountEditor(container, blob, photo, station, { onChange, o
   canvas.className = 'photo-canvas';
   container.replaceChildren(canvas);
   const ctx = canvas.getContext('2d');
-  const st = { mode: 'pan', jointId: null, selected: null, scale: 1, ox: 0, oy: 0 };
+  const st = { mode: 'pan', jointId: null, selected: null, scale: 1, ox: 0, oy: 0, fitScale: 1 };
   const ptrs = new Map();
   let stroke = null, pinch = null, tapStart = null;
 
   function fit() {
     const r = container.getBoundingClientRect();
     canvas.width = r.width * devicePixelRatio; canvas.height = r.height * devicePixelRatio;
-    st.scale = Math.min(canvas.width / bmp.width, canvas.height / bmp.height);
+    st.scale = st.fitScale = Math.min(canvas.width / bmp.width, canvas.height / bmp.height);
     st.ox = (canvas.width - bmp.width * st.scale) / 2; st.oy = (canvas.height - bmp.height * st.scale) / 2;
     draw();
   }
@@ -134,7 +135,7 @@ export async function mountEditor(container, blob, photo, station, { onChange, o
       const [a, b] = [...ptrs.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
       const r = canvas.getBoundingClientRect(), px = (cx - r.left) * devicePixelRatio, py = (cy - r.top) * devicePixelRatio;
-      const k = d / pinch.d;
+      const k = Math.min(Math.max(st.scale * (d / pinch.d), st.fitScale * 0.5), st.fitScale * 12) / st.scale;
       st.ox = px - (px - st.ox) * k + (cx - pinch.cx) * devicePixelRatio;
       st.oy = py - (py - st.oy) * k + (cy - pinch.cy) * devicePixelRatio;
       st.scale *= k;

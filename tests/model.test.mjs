@@ -70,3 +70,12 @@ test('strength classes match ISRM', () => {
   const r = Object.fromEntries(T.STRENGTH.map((s) => [s.id, [s.min, s.max]]));
   assert.deepEqual(r, { R0: [0.25, 1], R1: [1, 5], R2: [5, 25], R3: [25, 50], R4: [50, 100], R5: [100, 250], R6: [250, null] });
 });
+test('next set number is highest J + 1, never duplicates', () => {
+  const st = addStation(newSession(), {});
+  const j1 = addJoint(st); addJoint(st);
+  removeJoint(st, j1.id);
+  assert.equal(addJoint(st).set, 'J3');
+  const st2 = addStation(newSession(), {});
+  addJoint(st2).set = 'bedding';
+  assert.equal(addJoint(st2).set, 'J1');
+});

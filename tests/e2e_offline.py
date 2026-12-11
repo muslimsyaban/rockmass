@@ -46,41 +46,46 @@ async def run():
         # settings: strike/dip
         await pg.click('text=Pengaturan')
         await pg.select_option('[data-act-change=orientFormat]', 'strike')
-        await pg.click('a:has-text("Sesi")')
+        await pg.click('#back')
 
-        await pg.click('text=+ Stasiun')
-        await pg.click('button.chip:has-text("Utara")')
+        await pg.click('text=Tambah stasiun')
+        await pg.click('.seg button:has-text("Utara")')
         await pg.fill('[data-field=id]', 'HW/P6'); await pg.press('[data-field=id]', 'Tab')
         await pg.wait_for_selector('text=ID tidak boleh berisi')
         assert await pg.input_value('[data-field=id]') == 'ST-01'
+        # half-filled orientation is flagged, out-of-range number is not stored
+        await pg.fill('[data-orient=st][data-part=a]', '160'); await pg.press('[data-orient=st][data-part=a]', 'Tab')
+        await pg.wait_for_selector('text=Isi azimuth dan dip')
+        await pg.fill('[data-field=rqd]', '150'); await pg.press('[data-field=rqd]', 'Tab')
+        assert await pg.input_value('[data-field=rqd]') == ''
         await pg.click('text=Ambil GPS')
         await pg.wait_for_selector('text=GPS tidak tersedia, isi manual', timeout=20000)
         await pg.fill('[data-field=lat]', '0.85'); await pg.press('[data-field=lat]', 'Tab')
         await pg.fill('[data-orient=st][data-part=a]', '160'); await pg.fill('[data-orient=st][data-part=b]', '55')
         await pg.press('[data-orient=st][data-part=b]', 'Tab')
 
-        await pg.click('text=+ Kekar')
+        await pg.click('text=Tambah kekar')
         await pg.fill('[data-orient=j][data-part=a]', '155'); await pg.fill('[data-orient=j][data-part=b]', '62')
         await pg.press('[data-orient=j][data-part=b]', 'Tab')
-        await pg.wait_for_selector('text== dip dir 245/62')
-        await pg.click('button.chip:has-text("0.2–0.6 m")')
+        await pg.wait_for_selector('text=Dip direction 245/62')
+        await pg.click('.seg button:has-text("0.2-0.6 m")')
         await pg.click('text=Salin ke kekar baru')
         await pg.fill('[data-orient=j][data-part=a]', '40'); await pg.fill('[data-orient=j][data-part=b]', '78')
         await pg.press('[data-orient=j][data-part=b]', 'Tab')
         await pg.click('a:has-text("Selesai")')
 
         # bad orientation is rejected, not stored
-        await pg.click('text=+ Kekar')
+        await pg.click('text=Tambah kekar')
         await pg.fill('[data-orient=j][data-part=a]', '400'); await pg.fill('[data-orient=j][data-part=b]', '30')
         await pg.press('[data-orient=j][data-part=b]', 'Tab')
         await pg.wait_for_selector('text=Strike harus angka 0–360')
         await pg.click('text=Hapus kekar')
 
         # photo + one line for J1
-        await pg.set_input_files('label:has-text("Dari galeri") input', photo)
+        await pg.set_input_files('label:has-text("Pilih dari galeri") input', photo)
         await pg.wait_for_selector('.photo-canvas', timeout=20000)
         await pg.wait_for_timeout(500)
-        await pg.click('.tools button.chip.set >> nth=0')
+        await pg.click('.tools button.set >> nth=0')
         box = await pg.locator('#stage').bounding_box()
         await pg.mouse.move(box['x'] + box['width'] * 0.3, box['y'] + box['height'] * 0.3)
         await pg.mouse.down()
@@ -99,18 +104,18 @@ async def run():
         await pg.reload()
         assert await pg.input_value('textarea[data-field=note]') == 'retakan baru di crest'
         await pg.wait_for_selector('text=1 garis')
-        await pg.click('a:has-text("Sesi")')
-        await pg.wait_for_selector('text=Sesi dilanjutkan · 1 stasiun')
-        row = await pg.inner_text('table.data tbody tr')
-        assert '2' in row and '1' in row, row
+        await pg.click('#back')
+        await pg.wait_for_selector('text=Data sesi sebelumnya dimuat, 1 stasiun')
+        row = await pg.inner_text('.list a')
+        assert '2 kekar, 1 foto' in row, row
 
         # switch to dip dir: same data, converted display
         await pg.click('text=Pengaturan')
         await pg.select_option('[data-act-change=orientFormat]', 'dipdir')
-        await pg.click('a:has-text("Sesi")')
-        await pg.click('table.data tbody tr')
-        await pg.wait_for_selector('td.n:has-text("245/62")')
-        await pg.click('a:has-text("Kembali")')
+        await pg.click('#back')
+        await pg.click('.list a >> nth=0')
+        await pg.wait_for_selector('td:has-text("245/62")')
+        await pg.click('#back')
 
         async with pg.expect_download() as dl:
             await pg.click('text=Ekspor ZIP')
@@ -128,7 +133,7 @@ async def run():
         await pg.click('text=Sesi baru')
         await pg.wait_for_timeout(300)
         assert dialogs, 'no confirm before wiping exported session'
-        assert await pg.locator('table.data tbody tr').count() == 1
+        assert await pg.locator('.list a').count() == 1
 
         # I-6: a photo whose blob is gone must not block export
         await pg.evaluate("""() => new Promise((res) => { const r = indexedDB.open('rockmass');

@@ -27,7 +27,7 @@ test('one Kekar row per joint with station id and dip dir', () => {
   assert.deepEqual(r.Kekar.map((k) => k.stasiun_id), ['ST-01', 'ST-01', 'ST-02', 'ST-02']);
   assert.equal(r.Kekar[0].dip_dir, 245);
   assert.equal(r.Kekar[0].orientasi_input, '155/62');
-  assert.equal(r.Kekar[0].spasi, '0.2–0.6 m');
+  assert.equal(r.Kekar[0].spasi, '0.2-0.6 m');
 });
 test('empty station still exported', () => {
   const r = buildRows(sample());
@@ -69,4 +69,12 @@ test('I-9: times exported in local time, not UTC', () => {
   s.stations[0].time = '2026-12-10T23:30:00Z';
   assert.equal(buildRows(s).Stasiun[0].waktu, '2026-12-11 07:30');
   process.env.TZ = prev;
+});
+test('empty sheets still carry header row', async () => {
+  const s = newSession(); s.createdAt = '2026-12-11T10:00:00';
+  addStation(s, { pit: 'Utara' });
+  const zip = await JSZip.loadAsync(await buildZip(s, { get: async () => null, getAnnotated: async () => null }, 'uint8array'));
+  const csv = (await zip.file('csv/Kekar.csv').async('string')).replace(/^﻿/, '');
+  assert.match(csv, /^stasiun_id,set,jenis,dip_dir,dip/);
+  assert.match((await zip.file('csv/Foto.csv').async('string')).replace(/^﻿/, ''), /^stasiun_id,foto_id,file/);
 });

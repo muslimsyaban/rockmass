@@ -1,23 +1,23 @@
 // Option lists for field input. Class boundaries follow the cited sources; edit here to adjust.
 
 export const SOURCES = [
-  'Bieniawski, Z.T. (1989). Engineering Rock Mass Classifications. Wiley. — kelas spasi, persistensi, bukaan, kekasaran, infilling, pelapukan, air tanah (RMR89).',
-  'ISRM (1981). Suggested Methods for the Quantitative Description of Discontinuities / Rock Characterization. — kelas kekuatan R0–R6, pelapukan W1–W6.',
-  'Romana, M. (1985). New adjustment ratings for application of Bieniawski classification to slopes. — faktor F4 metode penggalian (SMR).',
-  'Barton, N., Lien, R., Lunde, J. (1974); NGI (2015). Handbook: Using the Q-system. — Jr, Ja.',
-  'Hoek, E., Marinos, P. (2000). GSI chart; Marinos, P., Hoek, E. (2001). Estimating the geotechnical properties of heterogeneous rock masses such as flysch. — GSI.',
-  'Suharni, Oktaviani, R., Devy, S.D. (2023). Studi pengaruh densitas batu pasir terhadap nilai kuat tekan pada Formasi Pulau Balang, Kalimantan Timur. Jurnal Teknologi Mineral FT UNMUL 11(2):36–41. — UCS batupasir.',
-  'Studi kekuatan batulempung dengan uji Schmidt Hammer dan UCS, Formasi Balikpapan dan Pulaubalang, Samarinda. e-journal.upr.ac.id/index.php/JTP/article/view/10536. — UCS batulempung.',
+  'Bieniawski, Z.T. (1989). Engineering Rock Mass Classifications. Wiley., kelas spasi, persistensi, bukaan, kekasaran, infilling, pelapukan, air tanah (RMR89).',
+  'ISRM (1981). Suggested Methods for the Quantitative Description of Discontinuities / Rock Characterization., kelas kekuatan R0-R6, pelapukan W1-W6.',
+  'Romana, M. (1985). New adjustment ratings for application of Bieniawski classification to slopes., faktor F4 metode penggalian (SMR).',
+  'Barton, N., Lien, R., Lunde, J. (1974); NGI (2015). Handbook: Using the Q-system., Jr, Ja.',
+  'Hoek, E., Marinos, P. (2000). GSI chart; Marinos, P., Hoek, E. (2001). Estimating the geotechnical properties of heterogeneous rock masses such as flysch., GSI.',
+  'Suharni, Oktaviani, R., Devy, S.D. (2023). Studi pengaruh densitas batu pasir terhadap nilai kuat tekan pada Formasi Pulau Balang, Kalimantan Timur. Jurnal Teknologi Mineral FT UNMUL 11(2):36-41., UCS batupasir.',
+  'Studi kekuatan batulempung dengan uji Schmidt Hammer dan UCS, Formasi Balikpapan dan Pulaubalang, Samarinda. e-journal.upr.ac.id/index.php/JTP/article/view/10536., UCS batulempung.',
 ];
 
 export const STRENGTH = [
-  { id: 'R0', label: 'R0 Sangat sangat lemah — tergores kuku', min: 0.25, max: 1 },
-  { id: 'R1', label: 'R1 Sangat lemah — hancur dipukul ujung palu, terkupas pisau', min: 1, max: 5 },
-  { id: 'R2', label: 'R2 Lemah — terkupas pisau dengan susah, lekuk dangkal oleh palu', min: 5, max: 25 },
-  { id: 'R3', label: 'R3 Sedang — tidak terkupas pisau, pecah satu pukulan palu', min: 25, max: 50 },
-  { id: 'R4', label: 'R4 Kuat — pecah lebih dari satu pukulan', min: 50, max: 100 },
-  { id: 'R5', label: 'R5 Sangat kuat — pecah dengan banyak pukulan', min: 100, max: 250 },
-  { id: 'R6', label: 'R6 Ekstrem kuat — hanya terkelupas', min: 250, max: null },
+  { id: 'R0', label: 'R0 Sangat sangat lemah, tergores kuku', min: 0.25, max: 1 },
+  { id: 'R1', label: 'R1 Sangat lemah, hancur dipukul ujung palu, terkupas pisau', min: 1, max: 5 },
+  { id: 'R2', label: 'R2 Lemah, terkupas pisau dengan susah, lekuk dangkal oleh palu', min: 5, max: 25 },
+  { id: 'R3', label: 'R3 Sedang, tidak terkupas pisau, pecah satu pukulan palu', min: 25, max: 50 },
+  { id: 'R4', label: 'R4 Kuat, pecah lebih dari satu pukulan', min: 50, max: 100 },
+  { id: 'R5', label: 'R5 Sangat kuat, pecah dengan banyak pukulan', min: 100, max: 250 },
+  { id: 'R6', label: 'R6 Ekstrem kuat, hanya terkelupas', min: 250, max: null },
 ];
 
 export const WEATHERING = [
@@ -31,25 +31,25 @@ export const WEATHERING = [
 
 export const SPACING = [
   { id: 'S1', label: '> 2 m' },
-  { id: 'S2', label: '0.6–2 m' },
-  { id: 'S3', label: '0.2–0.6 m' },
-  { id: 'S4', label: '0.06–0.2 m' },
+  { id: 'S2', label: '0.6-2 m' },
+  { id: 'S3', label: '0.2-0.6 m' },
+  { id: 'S4', label: '0.06-0.2 m' },
   { id: 'S5', label: '< 0.06 m' },
 ];
 
 export const PERSISTENCE = [
   { id: 'P1', label: '< 1 m' },
-  { id: 'P2', label: '1–3 m' },
-  { id: 'P3', label: '3–10 m' },
-  { id: 'P4', label: '10–20 m' },
+  { id: 'P2', label: '1-3 m' },
+  { id: 'P3', label: '3-10 m' },
+  { id: 'P4', label: '10-20 m' },
   { id: 'P5', label: '> 20 m' },
 ];
 
 export const APERTURE = [
   { id: 'A1', label: 'Tertutup' },
   { id: 'A2', label: '< 0.1 mm' },
-  { id: 'A3', label: '0.1–1 mm' },
-  { id: 'A4', label: '1–5 mm' },
+  { id: 'A3', label: '0.1-1 mm' },
+  { id: 'A4', label: '1-5 mm' },
   { id: 'A5', label: '> 5 mm' },
 ];
 
@@ -115,8 +115,8 @@ export const LITHO = [
 
 // Only lithologies with a cited local source; values are placeholders ("asumsi") until lab data.
 export const LITHO_UCS = [
-  { litho: 'batupasir', ucsMPa: 5.4, source: 'Suharni dkk. 2023 — rata-rata 3 lokasi Fm. Pulau Balang (2.98–6.78 MPa)' },
-  { litho: 'batulempung', ucsMPa: 0.9, source: 'JTP UPR — batulempung Fm. Balikpapan (0.77–1.03 MPa)' },
+  { litho: 'batupasir', ucsMPa: 5.4, source: 'Suharni dkk. 2023, rata-rata 3 lokasi Fm. Pulau Balang (2.98-6.78 MPa)' },
+  { litho: 'batulempung', ucsMPa: 0.9, source: 'JTP UPR, batulempung Fm. Balikpapan (0.77-1.03 MPa)' },
 ];
 
 export const JR = [

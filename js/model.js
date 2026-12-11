@@ -29,7 +29,7 @@ export function addJoint(station, copyFromId) {
   const j = src
     ? { ...src, id: uid(), dipDir: null, dip: null, note: '' }
     : {
-        id: uid(), set: `J${new Set(station.joints.map((x) => x.set)).size + 1}`, planeType: 'kekar',
+        id: uid(), set: `J${Math.max(0, ...station.joints.map((x) => Number(/^J(\d+)$/.exec(x.set)?.[1] || 0))) + 1}`, planeType: 'kekar',
         dipDir: null, dip: null, spacing: null, persistence: null, aperture: null, roughness: null, jrc: null,
         infilling: null, infillType: '', weathering: null, water: null, jr: null, ja: null, note: '',
       };
