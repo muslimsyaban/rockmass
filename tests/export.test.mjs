@@ -102,3 +102,10 @@ test('readZip rejects a zip that is not an export', async () => {
   const z = new JSZip(); z.file('x.txt', 'hi');
   await assert.rejects(readZip(await z.generateAsync({ type: 'uint8array' })), /Bukan file ekspor/);
 });
+
+test('Kekar rows tell where each orientation came from', () => {
+  const s = sample();
+  s.stations[0].joints[0].src = 'sensor';
+  const r = buildRows(s);
+  assert.deepEqual(r.Kekar.slice(0, 2).map((k) => k.sumber_orientasi), ['sensor HP', 'manual']);
+});

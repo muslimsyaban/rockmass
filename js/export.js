@@ -47,6 +47,7 @@ export function buildRows(session) {
         kekasaran: lab(T.ROUGHNESS, j.roughness), jrc: v(j.jrc), infilling: lab(T.INFILLING, j.infilling), infilling_jenis: j.infillType,
         pelapukan: lab(T.WEATHERING, j.weathering), air: lab(T.WATER, j.water),
         jr: T.JR.find((o) => o.id === j.jr)?.value ?? '', ja: T.JA.find((o) => o.id === j.ja)?.value ?? '', catatan: j.note,
+        sumber_orientasi: j.src === 'sensor' ? 'sensor HP' : 'manual',
       });
     }
     for (const p of s.photos) {

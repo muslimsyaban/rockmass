@@ -26,6 +26,8 @@ Data tersimpan otomatis. Kalau aplikasi tertutup tidak sengaja, sesi kembali saa
 Saat dibuka, aplikasi menampilkan tiga pilihan:
 
 - **Input data**: alat lapangan. Catat stasiun, kekar, dan foto singkapan. Tampilannya sederhana supaya cepat dipakai di tab.
+  - **Ukur pakai sensor HP**: tempel punggung HP ke bidang kekar, tahan diam, tap layar. Dip direction/dip langsung tersimpan sebagai kekar berikutnya (sumbernya tercatat "sensor HP" di Excel). Tap ditolak kalau HP masih bergerak. Layar dijaga tetap menyala selama mengukur. Jalan offline, tanpa GPS. Pakai Chrome; buka lewat https.
+  - **Kalibrasi kompas HP** di Pengaturan: ukur satu bidang dengan kompas manual dan HP, simpan selisihnya. Koreksi dipakai untuk semua bacaan berikutnya di HP itu.
 - **Kalkulator**: konversi hasil uji. Triaxial ke σci, mi, c, φ (dengan grafik); Hoek-Brown ke Mohr-Coulomb setara untuk lereng, σcm, dan Erm; c, φ ke UCS; point load ke UCS; Schmidt hammer ke UCS; satuan dan berat isi. Setiap alat menampilkan rumus dan sumbernya.
 - **Olah data**: ruang analisis, paling nyaman di laptop. Langkah Analisis menampilkan posisi stasiun pada skala RMR, SMR, Q, dan bagan GSI. Langkah Kesimpulan diawali ringkasan sederhana (stabil, stabil sebagian, tidak stabil) untuk pembaca non-geoteknik.
   - Di kiri ada daftar stasiun dan **Ringkasan sesi** (grafik RMR dan SMR semua stasiun, plus tabel).

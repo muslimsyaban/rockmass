@@ -9,6 +9,8 @@ import * as store from './store.js';
 import * as RT from './rating.js';
 import { olahView } from './olah.js';
 import { calcView, calcInput, calcAddRow } from './calc.js';
+import { applyCal } from './sensor.js';
+import { ukurView, startSensor, stopSensor, takeReading, beep, loadCal, saveCal, calibrate } from './ukur.js';
 import { analyzeStation } from './analysis.js';
 import { buildConclusion, ITALIC_TERMS, saveSummaryEdit } from './conclusion.js';
 import { hbDefaults } from './hoekbrown.js';
@@ -154,7 +156,7 @@ function stationView(s) {
   ${group('GSI', block('Struktur dan kondisi permukaan', gsiGrid(s)) + cell('Nilai GSI', num('st', 'gsi', s.gsi, 0, 100))
     + block('Batuan heterogen (Marinos dan Hoek)', choice('st', 'gsiHetero', T.GSI_HETERO, s.gsiHetero)))}
   ${group('Kekar', `<div class="tbl"><table><tr><th>No</th><th>${fmt() === 'strike' ? 'Strike/dip' : 'Dip dir/dip'}</th><th>Spasi</th><th>Persistensi</th><th>Bukaan</th><th>Infilling</th><th>Set</th><th></th></tr>
-    ${rows || '<tr><td colspan="8" class="empty">Belum ada kekar</td></tr>'}</table></div><button class="rowbtn" data-act="newJoint">Tambah kekar</button>`)}
+    ${rows || '<tr><td colspan="8" class="empty">Belum ada kekar</td></tr>'}</table></div><a class="rowbtn accent" href="#/st/${encodeURIComponent(s.id)}/ukur">Ukur pakai sensor HP</a><button class="rowbtn" data-act="newJoint">Tambah kekar manual</button>`)}
   ${structureGroup(s)}
   <div class="btns"><a class="btn primary" href="#/olah/${encodeURIComponent(s.id)}/set">Buka di Olah data</a></div>
   ${group('Foto singkapan', `<div class="thumbs">${thumbs}</div>
@@ -221,6 +223,7 @@ function settingsView() {
       <option value="dipdir" ${fmt() === 'dipdir' ? 'selected' : ''}>Dip direction/dip</option>
       <option value="strike" ${fmt() === 'strike' ? 'selected' : ''}>Strike/dip (right-hand rule)</option></select>`),
     '<p class="foot">Data selalu disimpan sebagai dip direction/dip. Format ini hanya mengubah isian dan tampilan.</p>')}
+  ${calGroup()}
   ${group('Penyimpanan di perangkat', '<div class="cell"><span class="lbl">Terpakai</span><span class="val" id="st-used">...</span></div>'
     + '<div class="cell"><span class="lbl">Batas dari browser</span><span class="val" id="st-quota">...</span></div>'
     + '<div class="cell"><span class="lbl">Penyimpanan permanen</span><span class="val" id="st-persist">...</span></div>',
@@ -229,6 +232,46 @@ function settingsView() {
   <div class="btns"><a class="btn" href="#/metode">Metode dan referensi</a></div>
   <p class="foot">Versi 2.0</p>`;
 }
+
+function calGroup() {
+  const cal = loadCal(), sg = (x) => `${x > 0 ? '+' : ''}${Math.round(x * 10) / 10}°`;
+  const az = fmt() === 'strike' ? 'strike' : 'dip dir';
+  return group('Kalibrasi kompas HP', `<div class="cell"><span class="lbl">Bacaan sensor, tanpa koreksi</span><span class="val" id="cal-live">-</span></div>
+    <div class="cell"><span class="lbl">Kompas manual</span><span class="orient"><input id="cal-a" inputmode="decimal" placeholder="${az}" aria-label="${az} kompas manual">${unit('/')}<input id="cal-b" inputmode="decimal" placeholder="dip" aria-label="dip kompas manual"></span></div>
+    <div class="msg" id="cal-msg"></div>
+    <button class="rowbtn" data-act="calStart">1. Baca sensor</button><button class="rowbtn" data-act="calSave">2. Simpan koreksi</button>${cal ? '<button class="rowbtn danger" data-act="calClear">Hapus koreksi</button>' : ''}`,
+  `<p class="foot">${cal ? `Koreksi aktif: dip direction ${sg(cal.dDir)}, dip ${sg(cal.dDip)}.` : 'Belum ada koreksi.'} Ukur satu bidang yang rata dengan kompas manual, tempel HP di bidang yang sama, tunggu angka diam, isi angka kompas, lalu simpan. Koreksi disimpan di HP ini saja; ulangi kalau ganti HP atau lokasi.</p>`);
+}
+
+// Measure page: Android starts reading right away; iOS needs the first tap to ask permission.
+let ukurLast = [];
+function bindUkur(s) {
+  ukurLast = ukurLast.filter((x) => s.joints.some((j) => j.id === x.id));
+  const pad = $('ukur-pad'), val = $('ukur-val'), st = $('ukur-st'), msg = $('ukur-msg');
+  let started = false;
+  const live = (m) => {
+    if (m.error) { msg.textContent = m.error; return; }
+    if (m.dipDir == null) return;
+    const c = applyCalShown(m);
+    val.textContent = formatOrientation(c.dipDir, c.dip, fmt());
+    st.textContent = m.ok ? 'Diam, siap direkam' : 'Bergerak, tahan HP diam';
+    pad.classList.toggle('still', !!m.ok);
+  };
+  const start = async () => { started = true; st.textContent = 'Membaca sensor...'; const w = await startSensor(live, { awake: true }); if (w) msg.textContent = w; };
+  const showLast = () => { $('ukur-last').innerHTML = ukurLast.slice(0, 3).map((x) => `<div><b>${esc(x.no)}</b> ${orientText(x.dipDir, x.dip)}<button class="btn small" data-act="ukurUndo" data-id="${x.id}">Batal</button></div>`).join(''); };
+  pad.addEventListener('click', () => {
+    if (!started) return start();
+    const r = takeReading();
+    if (!r) { msg.textContent = 'Tahan HP diam, lalu tap lagi.'; try { navigator.vibrate?.([30, 50, 30]); } catch { /* none */ } return; }
+    const j = Object.assign(addJoint(s), { ...r, src: 'sensor' });
+    touched(); beep();
+    msg.textContent = `${j.no} tersimpan`;
+    ukurLast.unshift({ id: j.id, no: j.no, ...r }); showLast();
+  });
+  showLast();
+  if (typeof window.DeviceOrientationEvent?.requestPermission !== 'function') start();
+}
+const applyCalShown = (m) => { const c = applyCal(m, loadCal()); return { dipDir: Math.round(c.dipDir) % 360, dip: Math.round(c.dip) }; };
 
 // ---------- analysis ----------
 const SECTIONS = [['temuan', 'A', 'Temuan'], ['analisis', 'B', 'Analisis'], ['potensi', 'C', 'Potensi'], ['rekomendasi', 'D', 'Rekomendasi']];
@@ -332,17 +375,18 @@ async function photoView(s, p) {
 // ---------- router ----------
 let lastHome = '#/';
 function route() {
-  editor?.destroy(); editor = null;
+  editor?.destroy(); editor = null; stopSensor();
   view.dataset.hash = location.hash; // input from a view that is already gone must not land on the new one
   const hash = location.hash.replace(/^#/, '') || '/';
   if (hash === '/' || hash === '/input' || hash === '/olah') lastHome = location.hash || '#/';
   document.body.classList.toggle('wide', hash.startsWith('/olah') || hash.startsWith('/kalkulator'));
-  const m = hash.match(/^\/st\/([^/]+)(?:\/(j|foto)\/([^/]+)|\/(hasil))?$/);
+  const m = hash.match(/^\/st\/([^/]+)(?:\/(j|foto)\/([^/]+)|\/(hasil|ukur))?$/);
   let id = null;
   try { id = m && decodeURIComponent(m[1]); } catch { /* bad link, go home */ }
   const s = id && station(id);
   if (hash === '/set') { view.innerHTML = settingsView(); fillStorage(); }
   else if (hash === '/metode') view.innerHTML = metodeView();
+  else if (s && m[4] === 'ukur') { view.innerHTML = ukurView(s, { setBar, fmt }); bindUkur(s); }
   else if (s && m[4] === 'hasil') return location.replace(`#/olah/${encodeURIComponent(s.id)}/analisis`);
   else if (hash.startsWith('/olah')) view.innerHTML = olahView(hash, olahHelpers());
   else if (hash.startsWith('/kalkulator')) view.innerHTML = calcView(hash, { setBar, esc });
@@ -435,6 +479,27 @@ const actions = {
     try { await navigator.clipboard.writeText(text); msg.textContent = 'Teks tersalin. Tempel di PPT atau laporan.'; }
     catch { msg.textContent = 'Tidak bisa menyalin otomatis. Pilih teks di pratinjau lalu salin manual.'; }
   },
+  ukurUndo: (el) => {
+    const { s } = ctx(); removeJoint(s, el.dataset.id); touched();
+    ukurLast = ukurLast.filter((x) => x.id !== el.dataset.id);
+    el.parentElement.remove(); $('ukur-msg').textContent = 'Bacaan dibatalkan';
+  },
+  calStart: async () => {
+    const w = await startSensor((m) => {
+      if (m.error) { $('cal-msg').textContent = m.error; return; }
+      if (m.dipDir == null || !$('cal-live')) return;
+      $('cal-live').textContent = `${formatOrientation(Math.round(m.dipDir) % 360, Math.round(m.dip), fmt())}${m.ok ? '' : ' (bergerak)'}`;
+    });
+    if (w) $('cal-msg').textContent = w;
+  },
+  calSave: () => {
+    const r = parseOrientation(fmt(), $('cal-a').value.trim(), $('cal-b').value.trim());
+    if (!r.ok) { $('cal-msg').textContent = r.error; return; }
+    const cal = calibrate({ dipDir: r.dipDir, dip: r.dip });
+    if (!cal) { $('cal-msg').textContent = 'Baca sensor dulu dan tahan HP diam sampai angka berhenti bergerak.'; return; }
+    toast('Koreksi kompas disimpan'); rerender();
+  },
+  calClear: () => { saveCal(null); toast('Koreksi dihapus'); rerender(); },
   calcAddRow: () => { calcAddRow(); rerender(); },
   calcCopy: async () => {
     const out = $('calc-out'), msg = $('calc-msg');
@@ -578,10 +643,11 @@ function changeOrientation(el) {
   const keys = kind === 'slope' ? ['slopeDipDir', 'slopeDip'] : ['dipDir', 'dip'];
   const a = ia.value.trim(), b = ib.value.trim();
   msg.className = 'msg';
-  if (!a && !b) { o[keys[0]] = o[keys[1]] = null; msg.textContent = ''; touched(); return; }
+  if (!a && !b) { if (o === j) j.src = null; o[keys[0]] = o[keys[1]] = null; msg.textContent = ''; touched(); return; }
   if (!a || !b) { msg.textContent = 'Isi azimuth dan dip'; return; }
   const r = parseOrientation(fmt(), a, b);
   if (!r.ok) { msg.textContent = r.error; return; }
+  if (o === j) j.src = null; // a typed value is no longer the sensor reading
   o[keys[0]] = r.dipDir; o[keys[1]] = r.dip;
   msg.className = 'msg ok';
   msg.textContent = fmt() === 'strike' ? `Dip direction ${formatOrientation(r.dipDir, r.dip, 'dipdir')}` : '';

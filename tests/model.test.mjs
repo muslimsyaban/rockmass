@@ -77,3 +77,9 @@ test('next joint number is highest K + 1, never duplicates', () => {
   removeJoint(st, k1.id);
   assert.equal(addJoint(st).no, 'K3');
 });
+
+test('a copied joint does not keep the sensor source of its blank orientation', () => {
+  const s = newSession(); const st = addStation(s);
+  const a = addJoint(st); Object.assign(a, { dipDir: 10, dip: 20, src: 'sensor' });
+  assert.equal(addJoint(st, a.id).src, null);
+});
