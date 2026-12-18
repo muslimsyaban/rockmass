@@ -120,50 +120,78 @@ function gsiGrid(s) {
   return `<div class="tbl"><table class="gsi"><tr><th></th>${head}</tr>${body}</table></div>`;
 }
 
-function stationView(s) {
-  setBar(s.id, '#/input', '‹ Input');
+// Station page: joints first (field work), the rest behind tiles that open one section each.
+function stSections(s) {
   const lit = T.LITHO_UCS.find((l) => l.litho === s.litho);
   const ucsUsed = s.ucs.value == null ? 'UCS belum ada nilai' :
     `UCS dipakai ${s.ucs.value} MPa (${s.ucs.source}${s.ucs.source === 'literatur' && lit ? `, asumsi dari ${esc(lit.source)}` : ''})`;
   const strength = T.STRENGTH.map((o) => ({ id: o.id, label: `${o.id}  ${o.max ? `${o.min}-${o.max}` : `>${o.min}`}` }));
-  const rows = s.joints.map((j) => `<tr class="go" data-act="go" data-href="#/st/${encodeURIComponent(s.id)}/j/${j.id}">
+  const thumbs = s.photos.map((p) => `<a href="#/st/${encodeURIComponent(s.id)}/foto/${p.id}"><img data-thumb="${p.thumbKey || p.blobKey}" alt="Foto ${p.id}">${p.id}, ${p.lines.length} garis</a>`).join('');
+  const nOri = s.joints.filter((j) => j.dipDir != null && j.dip != null).length;
+  const join = (...a) => a.filter((x) => x != null && x !== '').join(', ');
+  return {
+    lokasi: ['Lokasi', join(s.pit && `Pit ${s.pit}`, s.blok, s.lat != null && 'GPS'),
+      group('', cell('ID stasiun', txt('st', 'id', s.id)) + '<div class="msg" id="id-msg"></div>'
+        + block('Pit', choice('st', 'pit', [{ id: 'Utara', label: 'Utara' }, { id: 'Selatan', label: 'Selatan' }], s.pit))
+        + cell('Blok', txt('st', 'blok', s.blok, 'contoh B2'))
+        + cell('Latitude', num('st', 'lat', s.lat, -90, 90)) + cell('Longitude', num('st', 'lon', s.lon, -180, 180))
+        + '<button class="rowbtn" data-act="gps">Ambil GPS</button>',
+      `<p class="foot" id="gps-msg">${s.gpsAcc != null ? `Akurasi GPS ${Math.round(s.gpsAcc)} m` : ''}</p>`)],
+    lereng: ['Lereng', join(orientText(s.slopeDipDir, s.slopeDip), s.slopeHeight != null && `${s.slopeHeight} m`),
+      group('', orient('st', 'slope', 'Orientasi', s.slopeDipDir, s.slopeDip)
+        + cell('Tinggi', num('st', 'slopeHeight', s.slopeHeight, 0, 1000) + unit('m'))
+        + block('Jenis lereng', choice('st', 'slopeType', T.SLOPE_TYPE, s.slopeType))
+        + blockI('Metode penggalian', 'SMR_F4', choice('st', 'excavation', T.EXCAVATION, s.excavation)))],
+    material: ['Litologi', join(lab(T.LITHO, s.litho), s.weathering),
+      group('', block('Litologi', choice('st', 'litho', T.LITHO, s.litho))
+        + cell('Keterangan', txt('st', 'lithoNote', s.lithoNote, 'opsional'))
+        + block('Pelapukan', choice('st', 'weathering', T.WEATHERING, s.weathering)))],
+    kekuatan: ['Kekuatan', join(s.strength, s.ucs.value != null && `UCS ${s.ucs.value} MPa`),
+      group('', blockI('Kelas kekuatan, uji palu dan pisau (MPa)', 'STRENGTH', choice('st', 'strength', strength, s.strength))
+        + `<div class="msg ok">${esc(lab(T.STRENGTH, s.strength))}</div>`
+        + cell('UCS', `<input type="number" inputmode="decimal" step="any" data-act-change="ucs" value="${s.ucs.source === 'literatur' ? '' : s.ucs.value ?? ''}">${unit('MPa')}`)
+        + cell('Sumber UCS', `<select data-act-change="ucsSrc"><option value="estimasi" ${s.ucs.source === 'estimasi' ? 'selected' : ''}>Estimasi</option><option value="lab" ${s.ucs.source === 'lab' ? 'selected' : ''}>Lab atau data bor</option></select>`)
+        + cell('PLI Is50', num('st', 'pli', s.pli, 0, 20) + unit('MPa')) + cell('Schmidt hammer', num('st', 'schmidt', s.schmidt, 0, 100) + unit('R')),
+      `<p class="foot">${ucsUsed}</p>`)],
+    massa: ['RQD, air', join(s.rqd != null && `RQD ${s.rqd}%`, s.jv != null && `Jv ${s.jv}`, lab(T.WATER, s.water)),
+      group('', cell('RQD', num('st', 'rqd', s.rqd, 0, 100) + unit('%')) + cell('Jv', num('st', 'jv', s.jv, 0, 200) + unit('kekar/m³'))
+        + blockI('Air tanah', 'RMR_WATER', choice('st', 'water', T.WATER, s.water)))],
+    gsi: ['GSI', s.gsi != null ? `GSI ${s.gsi}` : '',
+      group('', block('Struktur dan kondisi permukaan', gsiGrid(s)) + cell('Nilai GSI', num('st', 'gsi', s.gsi, 0, 100))
+        + block('Batuan heterogen (Marinos dan Hoek)', choice('st', 'gsiHetero', T.GSI_HETERO, s.gsiHetero)))],
+    roset: ['Roset', nOri ? `${nOri} kekar terukur` : '', structureGroup(s)],
+    foto: ['Foto', s.photos.length ? `${s.photos.length} foto` : '',
+      group('', `<div class="thumbs">${thumbs}</div>
+        <label class="rowbtn">Ambil foto<input type="file" accept="image/*" capture="environment" data-act-change="photo" hidden></label>
+        <label class="rowbtn">Pilih dari galeri<input type="file" accept="image/*" data-act-change="photo" hidden></label>`, '<p class="foot" id="photo-msg"></p>')],
+    catatan: ['Catatan', s.note ? (s.note.length > 28 ? `${s.note.slice(0, 28)}...` : s.note) : '',
+      group('', `<textarea data-obj="st" data-field="note" placeholder="Catatan lapangan">${esc(s.note)}</textarea>`)],
+  };
+}
+
+function stationView(s) {
+  setBar(s.id, '#/input', '‹ Input');
+  const href = `#/st/${encodeURIComponent(s.id)}`;
+  const rows = s.joints.map((j) => `<tr class="go" data-act="go" data-href="${href}/j/${j.id}">
     <td><span class="dot" style="background:${setColor(j.set)}"></span>${esc(j.no)}</td><td>${orientText(j.dipDir, j.dip) || '-'}</td>
     <td>${lab(T.SPACING, j.spacing)}</td><td>${lab(T.PERSISTENCE, j.persistence)}</td><td>${lab(T.APERTURE, j.aperture)}</td>
     <td>${lab(T.INFILLING, j.infilling)}</td><td>${esc(j.set)}</td><td><button class="copy" data-act="copyJoint" data-id="${j.id}">Salin</button></td></tr>`).join('');
-  const thumbs = s.photos.map((p) => `<a href="#/st/${encodeURIComponent(s.id)}/foto/${p.id}"><img data-thumb="${p.thumbKey || p.blobKey}" alt="Foto ${p.id}">${p.id}, ${p.lines.length} garis</a>`).join('');
+  const tiles = Object.entries(stSections(s)).map(([k, [title, sum]]) =>
+    `<a class="st-tile${sum ? ' done' : ''}" href="${href}/b/${k}"><b>${title}</b><span>${esc(sum) || 'Belum diisi'}</span></a>`).join('');
   return `
-  ${group('Lokasi', cell('ID stasiun', txt('st', 'id', s.id)) + '<div class="msg" id="id-msg"></div>'
-    + block('Pit', choice('st', 'pit', [{ id: 'Utara', label: 'Utara' }, { id: 'Selatan', label: 'Selatan' }], s.pit))
-    + cell('Blok', txt('st', 'blok', s.blok, 'contoh B2'))
-    + cell('Latitude', num('st', 'lat', s.lat, -90, 90)) + cell('Longitude', num('st', 'lon', s.lon, -180, 180))
-    + '<button class="rowbtn" data-act="gps">Ambil GPS</button>',
-    `<p class="foot" id="gps-msg">${s.gpsAcc != null ? `Akurasi GPS ${Math.round(s.gpsAcc)} m` : ''}</p>`)}
-  ${group('Lereng', orient('st', 'slope', 'Orientasi', s.slopeDipDir, s.slopeDip)
-    + cell('Tinggi', num('st', 'slopeHeight', s.slopeHeight, 0, 1000) + unit('m'))
-    + block('Jenis lereng', choice('st', 'slopeType', T.SLOPE_TYPE, s.slopeType))
-    + blockI('Metode penggalian', 'SMR_F4', choice('st', 'excavation', T.EXCAVATION, s.excavation)))}
-  ${group('Material', block('Litologi', choice('st', 'litho', T.LITHO, s.litho))
-    + cell('Keterangan', txt('st', 'lithoNote', s.lithoNote, 'opsional'))
-    + block('Pelapukan', choice('st', 'weathering', T.WEATHERING, s.weathering)))}
-  ${group('Kekuatan batuan', blockI('Kelas kekuatan, uji palu dan pisau (MPa)', 'STRENGTH', choice('st', 'strength', strength, s.strength))
-    + `<div class="msg ok">${esc(lab(T.STRENGTH, s.strength))}</div>`
-    + cell('UCS', `<input type="number" inputmode="decimal" step="any" data-act-change="ucs" value="${s.ucs.source === 'literatur' ? '' : s.ucs.value ?? ''}">${unit('MPa')}`)
-    + cell('Sumber UCS', `<select data-act-change="ucsSrc"><option value="estimasi" ${s.ucs.source === 'estimasi' ? 'selected' : ''}>Estimasi</option><option value="lab" ${s.ucs.source === 'lab' ? 'selected' : ''}>Lab atau data bor</option></select>`)
-    + cell('PLI Is50', num('st', 'pli', s.pli, 0, 20) + unit('MPa')) + cell('Schmidt hammer', num('st', 'schmidt', s.schmidt, 0, 100) + unit('R')),
-    `<p class="foot">${ucsUsed}</p>`)}
-  ${group('Massa batuan', cell('RQD', num('st', 'rqd', s.rqd, 0, 100) + unit('%')) + cell('Jv', num('st', 'jv', s.jv, 0, 200) + unit('kekar/m³'))
-    + blockI('Air tanah', 'RMR_WATER', choice('st', 'water', T.WATER, s.water)))}
-  ${group('GSI', block('Struktur dan kondisi permukaan', gsiGrid(s)) + cell('Nilai GSI', num('st', 'gsi', s.gsi, 0, 100))
-    + block('Batuan heterogen (Marinos dan Hoek)', choice('st', 'gsiHetero', T.GSI_HETERO, s.gsiHetero)))}
-  ${group('Kekar', `<div class="tbl"><table><tr><th>No</th><th>${fmt() === 'strike' ? 'Strike/dip' : 'Dip dir/dip'}</th><th>Spasi</th><th>Persistensi</th><th>Bukaan</th><th>Infilling</th><th>Set</th><th></th></tr>
-    ${rows || '<tr><td colspan="8" class="empty">Belum ada kekar</td></tr>'}</table></div><a class="rowbtn accent" href="#/st/${encodeURIComponent(s.id)}/ukur">Ukur pakai sensor HP</a><button class="rowbtn" data-act="newJoint">Tambah kekar manual</button>`)}
-  ${structureGroup(s)}
-  <div class="btns"><a class="btn primary" href="#/olah/${encodeURIComponent(s.id)}/set">Buka di Olah data</a></div>
-  ${group('Foto singkapan', `<div class="thumbs">${thumbs}</div>
-    <label class="rowbtn">Ambil foto<input type="file" accept="image/*" capture="environment" data-act-change="photo" hidden></label>
-    <label class="rowbtn">Pilih dari galeri<input type="file" accept="image/*" data-act-change="photo" hidden></label>`, '<p class="foot" id="photo-msg"></p>')}
-  ${group('Catatan', `<textarea data-obj="st" data-field="note" placeholder="Catatan lapangan">${esc(s.note)}</textarea>`)}
-  <div class="btns"><button class="btn danger" data-act="delStation">Hapus stasiun</button></div>`;
+  <div class="btns two ukur-btns"><a class="btn primary" href="${href}/ukur">Ukur pakai sensor HP</a><button class="btn" data-act="newJoint">Tambah kekar manual</button></div>
+  <div class="joints">${group(`Kekar (${s.joints.length})`, `<div class="tbl"><table><tr><th>No</th><th>${fmt() === 'strike' ? 'Strike/dip' : 'Dip dir/dip'}</th><th>Spasi</th><th>Persistensi</th><th>Bukaan</th><th>Infilling</th><th>Set</th><th></th></tr>
+    ${rows || '<tr><td colspan="8" class="empty">Belum ada kekar. Ukur dulu, data lain bisa diisi nanti.</td></tr>'}</table></div>`)}</div>
+  <section class="grp"><h2>Data stasiun</h2><div class="st-tiles">${tiles}</div></section>
+  <div class="btns"><a class="btn primary" href="#/olah/${encodeURIComponent(s.id)}/set">Buka di Olah data</a>
+    <button class="btn danger" data-act="delStation">Hapus stasiun</button></div>`;
+}
+
+function sectionView(s, key) {
+  const [title, , body] = stSections(s)[key];
+  const href = `#/st/${encodeURIComponent(s.id)}`;
+  setBar(title, href, `‹ ${s.id}`);
+  return `${body}<div class="btns"><a class="btn primary" href="${href}">Selesai</a></div>`;
 }
 
 function structureGroup(s) {
@@ -380,7 +408,7 @@ function route() {
   const hash = location.hash.replace(/^#/, '') || '/';
   if (hash === '/' || hash === '/input' || hash === '/olah') lastHome = location.hash || '#/';
   document.body.classList.toggle('wide', hash.startsWith('/olah') || hash.startsWith('/kalkulator'));
-  const m = hash.match(/^\/st\/([^/]+)(?:\/(j|foto)\/([^/]+)|\/(hasil|ukur))?$/);
+  const m = hash.match(/^\/st\/([^/]+)(?:\/(j|foto|b)\/([^/]+)|\/(hasil|ukur))?$/);
   let id = null;
   try { id = m && decodeURIComponent(m[1]); } catch { /* bad link, go home */ }
   const s = id && station(id);
@@ -392,8 +420,9 @@ function route() {
   else if (hash.startsWith('/kalkulator')) view.innerHTML = calcView(hash, { setBar, esc });
   else if (hash === '/input') view.innerHTML = home();
   else if (s && m[2] === 'j' && s.joints.find((j) => j.id === m[3])) view.innerHTML = jointView(s, s.joints.find((j) => j.id === m[3]));
+  else if (s && m[2] === 'b' && stSections(s)[m[3]]) { view.innerHTML = sectionView(s, m[3]); loadThumbs(); }
   else if (s && m[2] === 'foto' && s.photos.find((p) => p.id === m[3])) return photoView(s, s.photos.find((p) => p.id === m[3]));
-  else if (s) { view.innerHTML = stationView(s); loadThumbs(); }
+  else if (s) view.innerHTML = stationView(s);
   else view.innerHTML = launcherView();
   window.scrollTo(0, 0);
 }
@@ -681,7 +710,7 @@ view.addEventListener('change', (e) => {
     const id = el.value.trim(), msg = $('id-msg');
     if (/[/%#<>"'?\\]/.test(id)) { el.value = s.id; msg.textContent = 'ID tidak boleh berisi / % # < > " \' ? \\'; return; }
     if (!id || session.stations.some((x) => x !== s && x.id === id)) { el.value = s.id; msg.textContent = id ? 'ID sudah dipakai' : ''; return; }
-    s.id = id; touched(); location.hash = stHref(s); return;
+    s.id = id; touched(); location.hash = `${stHref(s)}/b/lokasi`; return;
   }
   if (el.type === 'number') {
     const v = el.value === '' ? null : Number(el.value);

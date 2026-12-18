@@ -50,20 +50,34 @@ async def run():
         await pg.click('#back')
 
         await pg.click('text=Tambah stasiun')
+        # station page: joints and the measure button on top, the rest behind tiles
+        await pg.wait_for_selector('text=Ukur pakai sensor HP')
+        assert await pg.locator('.st-tile').count() == 9
+        await pg.click('.st-tile:has-text("Lokasi")')
         await pg.click('.seg button:has-text("Utara")')
         await pg.fill('[data-field=id]', 'HW/P6'); await pg.press('[data-field=id]', 'Tab')
         await pg.wait_for_selector('text=ID tidak boleh berisi')
         assert await pg.input_value('[data-field=id]') == 'ST-01'
         # half-filled orientation is flagged, out-of-range number is not stored
+        await pg.click('a:has-text("Selesai")')
+        await pg.click('.st-tile:has-text("Lereng")')
         await pg.fill('[data-orient=st][data-part=a]', '160'); await pg.press('[data-orient=st][data-part=a]', 'Tab')
         await pg.wait_for_selector('text=Isi azimuth dan dip')
+        await pg.click('a:has-text("Selesai")')
+        await pg.click('.st-tile:has-text("RQD")')
         await pg.fill('[data-field=rqd]', '150'); await pg.press('[data-field=rqd]', 'Tab')
         assert await pg.input_value('[data-field=rqd]') == ''
+        await pg.click('a:has-text("Selesai")')
+        await pg.click('.st-tile:has-text("Lokasi")')
         await pg.click('text=Ambil GPS')
         await pg.wait_for_selector('text=GPS tidak tersedia, isi manual', timeout=20000)
         await pg.fill('[data-field=lat]', '0.85'); await pg.press('[data-field=lat]', 'Tab')
+        await pg.click('a:has-text("Selesai")')
+        await pg.click('.st-tile:has-text("Lereng")')
         await pg.fill('[data-orient=st][data-part=a]', '160'); await pg.fill('[data-orient=st][data-part=b]', '55')
         await pg.press('[data-orient=st][data-part=b]', 'Tab')
+        await pg.click('a:has-text("Selesai")')
+        assert 'Belum diisi' not in await pg.inner_text('.st-tile:has-text("Lereng")')
 
         await pg.click('text=Tambah kekar')
         await pg.fill('[data-orient=j][data-part=a]', '155'); await pg.fill('[data-orient=j][data-part=b]', '62')
@@ -83,6 +97,7 @@ async def run():
         await pg.click('text=Hapus kekar')
 
         # photo + one line for J1
+        await pg.click('.st-tile:has-text("Foto")')
         await pg.set_input_files('label:has-text("Pilih dari galeri") input', photo)
         await pg.wait_for_selector('.photo-canvas', timeout=20000)
         await pg.wait_for_timeout(500)
@@ -94,17 +109,19 @@ async def run():
             await pg.mouse.move(box['x'] + box['width'] * (0.3 + 0.04 * i), box['y'] + box['height'] * (0.3 + 0.03 * i))
         await pg.mouse.up()
         await pg.click('a:has-text("Selesai")')
-        await pg.wait_for_selector('text=1 garis')
+        await pg.wait_for_selector('.st-tile:has-text("1 foto")')
 
         # tab killed mid-session while still typing: data comes back
         await pg.wait_for_timeout(600)
+        await pg.click('.st-tile:has-text("Catatan")')
         await pg.fill('textarea[data-field=note]', 'retakan baru di crest')
         await pg.evaluate("""() => { Object.defineProperty(document, 'hidden', {value: true, configurable: true});
             document.dispatchEvent(new Event('visibilitychange')); }""")
         await pg.wait_for_timeout(150)
         await pg.reload()
         assert await pg.input_value('textarea[data-field=note]') == 'retakan baru di crest'
-        await pg.wait_for_selector('text=1 garis')
+        await pg.click('#back')
+        await pg.wait_for_selector('.st-tile:has-text("1 foto")')
         await pg.click('#back')
         await pg.wait_for_selector('text=Data sesi sebelumnya dimuat, 1 stasiun')
         row = await pg.inner_text('.list a')
@@ -116,11 +133,14 @@ async def run():
         await pg.click('#back')
         await pg.click('.list a >> nth=0')
         await pg.wait_for_selector('td:has-text("245/62")')
+        await pg.click('.st-tile:has-text("Roset")')
+        await pg.wait_for_selector('.charts svg')
         # rose + stereonet shown; 2 joints are too few for a set
         assert await pg.locator('.charts svg').count() == 2
         assert await pg.locator('[data-pole]').count() == 2
         await pg.click('text=Kelompokkan set otomatis')
         await pg.wait_for_selector('text=Belum ada kelompok yang jelas')
+        await pg.click('#back')
         await pg.click('#back')
 
         async with pg.expect_download() as dl:
@@ -156,6 +176,7 @@ async def run():
         await pg.wait_for_selector('text=ZIP dibuka, 1 stasiun')
         assert '2 kekar, 1 foto' in await pg.inner_text('.list a')
         await pg.click('.list a >> nth=0')
+        await pg.click('.st-tile:has-text("Foto")')
         await pg.wait_for_function("() => { const i = document.querySelector('.thumbs img'); return i && i.naturalWidth > 0; }")
         await b.close()
 
